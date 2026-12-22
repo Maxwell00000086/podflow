@@ -1,0 +1,14 @@
+{
+  "name": "maxwell-pod-studio",
+  "author": "maxwell",
+  "version": "0.1.0",
+  "description": "Independent, local-first POD workflow and Shopify draft CSV studio.",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "node --test test/*.test.cjs",
+    "build": "node tools/build.cjs",
+    "build:private": "node tools/build.cjs --private"
+  },
+  "engines": { "node": ">=20" }
+}
