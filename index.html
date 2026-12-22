@@ -1,31 +1,34 @@
 <!doctype html>
-<html lang="zh-CN" class="Maxwell-studio">
+<html lang="zh-CN" class="PODFLOW-studio">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="author" content="Maxwell">
 <meta name="color-scheme" content="light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://media.maxwell.invalid; img-src https://media.maxwell.invalid data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'">
-<title>Maxwell · POD Studio</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://media.podflow.invalid; img-src https://media.podflow.invalid data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>PODFLOW · Maxwell</title>
+<meta name="license" content="MIT">
 <link rel="stylesheet" href="src/studio.css">
 </head>
 <body>
-<header><div class="Maxwell-bar">
-  <button class="Maxwell-brand" data-go="1" aria-label="Maxwell 首页">
-    <svg width="42" height="34" viewBox="0 0 46 36" fill="none" aria-hidden="true"><path fill="currentColor" d="M1 31 12 5h8l3 11 9-11h12L33 31H23l6-14-10 12-4-12-5 14z"/><path fill="#a7c2ff" d="m12 5 7 24 4-13-3-11z"/><path fill="#1a389f" d="m23 31 6-14L44 5z"/></svg>
-    <span>Maxwell<small>POD STUDIO</small></span>
+<header><div class="PODFLOW-bar">
+  <button class="PODFLOW-brand" data-go="1" aria-label="PODFLOW 首页">
+    <svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect width="48" height="48" rx="12" fill="currentColor"/><path fill="#fff" fill-rule="evenodd" d="M10 10h22l7 7v8l-7 7H19v8h-9zm9 7v8h10l2-2v-4l-2-2z"/><path fill="#9ecaff" d="M23 35h10l-5 5H23z"/></svg>
+    <span>PODFLOW<small>作者 Maxwell</small></span>
   </button>
   <nav id="nav" aria-label="制作步骤"></nav>
-  <div class="Maxwell-utilities"><button id="save" data-action="backup" title="本地数据与备份"></button><button data-action="guide" id="help" title="工作流说明"></button></div>
+  <div class="PODFLOW-utilities"><button id="save" data-action="backup" title="本地数据与备份"></button><button data-action="guide" id="help" title="工作流说明"></button></div>
 </div>
-<nav id="Maxwell-dock" aria-label="工作区菜单"></nav>
+<nav id="PODFLOW-dock" aria-label="工作区菜单"></nav>
 </header>
 <main id="main" aria-live="polite"><p>正在打开本地素材…</p></main>
 <dialog id="dialog"><div id="modal"></div></dialog>
 <div role="status" id="toast" hidden></div>
 <input type="file" id="picker" hidden>
 <script type="application/json" id="seed">[]</script>
-<script type="application/json" id="Maxwell-studies">null</script>
+<script type="application/json" id="PODFLOW-studies">null</script>
+<script type="application/json" id="PODFLOW-pacific">null</script>
+<script src="src/batch.js"></script>
 <script src="src/dye.js"></script>
 <script src="src/core.js"></script>
 <script src="src/archive.js"></script>

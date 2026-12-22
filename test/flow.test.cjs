@@ -1,4 +1,4 @@
-// Maxwell · offline checks of panel prompts, task boundaries and store file reconciliation
+// PODFLOW · Maxwell · MIT · offline checks of panel prompts, task boundaries and store file reconciliation
 'use strict'
 const test=require('node:test')
 const assert=require('node:assert/strict')
@@ -40,7 +40,7 @@ test('Shopify 乱序链接按全名与格式匹配，跳过印花稿及退回版
  assert.equal(flow.plan(ps,[url(b,'png')],'png').items[1].ready,true)
 })
 test('只读 Shopify Files 查询仅接收 READY 图片，验证域名、数量、文件名，处理分页',async()=>{
- const env={MAXWELL_SHOPIFY_STORE:'sample.myshopify.com',MAXWELL_SHOPIFY_READ_TOKEN:'offline-only'}
+ const env={PODFLOW_SHOPIFY_STORE:'sample.myshopify.com',PODFLOW_SHOPIFY_READ_TOKEN:'offline-only'}
  const name='MX-015-D701-A001',args={names:[name+'.webp']}
  let count=0
  const send=async(u,o)=>{
@@ -53,7 +53,7 @@ test('只读 Shopify Files 查询仅接收 READY 图片，验证域名、数量�
  }
  assert.deepEqual((await lookup(args,env,send)).urls,[url(name)])
  assert.equal(count,2)
- await assert.rejects(lookup(args,{...env,MAXWELL_SHOPIFY_STORE:'localhost'},send))
+ await assert.rejects(lookup(args,{...env,PODFLOW_SHOPIFY_STORE:'localhost'},send))
  for(const names of [[],['a.png'],Array(501).fill(args.names[0])])await assert.rejects(lookup({names},env,send))
  assert.equal(count,2)
 })

@@ -1,4 +1,4 @@
-// Maxwell POD Studio | Windows x64
+// PODFLOW · Maxwell · MIT · Windows x64
 using System;
 using System.IO;
 using System.Reflection;
@@ -8,10 +8,11 @@ using System.Windows.Forms;
 using System.Drawing;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
-[assembly:AssemblyTitle("Maxwell POD Studio")]
-[assembly:AssemblyProduct("Maxwell POD Studio")]
+[assembly:AssemblyTitle("PODFLOW")]
+[assembly:AssemblyProduct("PODFLOW")]
 [assembly:AssemblyCompany("Maxwell")]
-[assembly:AssemblyVersion("0.7.0.0")]
+[assembly:AssemblyCopyright("Copyright © 2026 Maxwell · MIT")]
+[assembly:AssemblyVersion("0.8.0.0")]
 
 sealed class Studio : Form {
   readonly WebView2 web = new WebView2();
@@ -45,7 +46,7 @@ sealed class Studio : Form {
   }
 
   Studio(){
-    Text="Maxwell POD Studio";
+    Text="PODFLOW";
     Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     StartPosition=FormStartPosition.CenterScreen;
     MinimumSize=new Size(820,600);
@@ -71,7 +72,7 @@ sealed class Studio : Form {
       core.Settings.IsStatusBarEnabled=false;
       core.Settings.AreDefaultContextMenusEnabled=false;
       core.Settings.IsZoomControlEnabled=true;
-      // Maxwell · a portable copy owns its own feed. dist/Maxwell-0.7 uses the source workspace.
+      // PODFLOW · a portable copy owns its own feed. dist/PODFLOW-0.8 uses the source workspace.
       string appHome=AppDomain.CurrentDomain.BaseDirectory;
       string repo=Path.GetFullPath(Path.Combine(appHome,"..",".."));
       string project=File.Exists(Path.Combine(appHome,"tools","agent.cjs"))?appHome:
@@ -79,13 +80,13 @@ sealed class Studio : Form {
 #if CHECK_BUILD
       project=Path.Combine(appHome,"sandbox");
 #endif
-      new MaxwellBridge(core,host,project);
+      new PODFLOWBridge(core,host,project);
       core.NewWindowRequested+=(s,e)=>e.Handled=true;
       core.NavigationStarting+=(s,e)=>{if(e.Uri.Split('#')[0]!="https://"+host+"/index.html")e.Cancel=true;};
       core.DownloadStarting+=Save;
 #if CHECK_BUILD
       core.NavigationCompleted+=async(s,e)=>{
-        try{await MaxwellCheck.Run(core,appHome);}
+        try{await PODFLOWCheck.Run(core,appHome);}
         catch(Exception x){File.WriteAllText(Path.Combine(appHome,"error.txt"),x.ToString());}
         Close();
       };

@@ -1,11 +1,11 @@
-// Maxwell · local Agent protocol, independent of the user's working data.
+// PODFLOW · Maxwell · MIT · local Agent protocol, independent of the user's working data.
 'use strict'
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto')
 const {run}=require('../tools/agent.cjs')
 function setup(t){
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'Maxwell-qa-'))
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'PODFLOW-qa-'))
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
   return {root,cli:(...args)=>run(root,args),job:(act,...args)=>run(root,[act,'test','--agent','Codex',...args])}
 }
@@ -15,17 +15,17 @@ function fixture(root,p='04_成图/09/item.png'){
   fs.mkdirSync(path.join(root,'06_CSV'),{recursive:true})
   fs.mkdirSync(path.join(root,'04_成图','09'),{recursive:true})
   fs.writeFileSync(path.join(root,'04_成图','09','item.png'),buf)
-  fs.writeFileSync(path.join(root,'06_CSV','Maxwell-gallery.json'),JSON.stringify({schema:1,images:[image]}))
+  fs.writeFileSync(path.join(root,'06_CSV','PODFLOW-gallery.json'),JSON.stringify({schema:1,images:[image]}))
 }
-test('Maxwell 入口可发现，纯源码不会假称已安装',t=>{
+test('PODFLOW 入口可发现，纯源码不会假称已安装',t=>{
   const {root,cli}=setup(t)
   assert.equal(cli('info').desktop,null)
-  assert.match(cli('info').notice,/Maxwell POD Studio/)
+  assert.match(cli('info').notice,/PODFLOW/)
   assert.deepEqual(fs.readdirSync(root),[])
-  fs.writeFileSync(path.join(root,'Maxwell POD Studio.exe'),'')
+  fs.writeFileSync(path.join(root,'PODFLOW.exe'),'')
   fs.mkdirSync(path.join(root,'app'))
   fs.writeFileSync(path.join(root,'app/index.html'),'')
-  assert.equal(cli('info').desktop,'Maxwell POD Studio.exe')
+  assert.equal(cli('info').desktop,'PODFLOW.exe')
 })
 test('Codex 已完成步骤只能前进，阻塞后恢复，结束后不再覆写',t=>{
   const {cli,job}=setup(t)
@@ -43,9 +43,9 @@ test('Codex 已完成步骤只能前进，阻塞后恢复，结束后不再覆�
 })
 test('其他 Agent 可认领桌面需求，保留原文，拒绝重复认领',t=>{
   const {root,cli}=setup(t)
-  fs.mkdirSync(path.join(root,'.maxwell','jobs'),{recursive:true})
+  fs.mkdirSync(path.join(root,'.podflow','jobs'),{recursive:true})
   const j={schema:1,id:'todo',title:'需求',brief:'只做文字',total:1,done:0,note:'只做文字',history:[],images:[],status:'queued'}
-  fs.writeFileSync(path.join(root,'.maxwell','jobs','todo.json'),JSON.stringify(j))
+  fs.writeFileSync(path.join(root,'.podflow','jobs','todo.json'),JSON.stringify(j))
   cli('claim','todo','--agent','LocalAgent','--total','2')
   assert.equal(cli('show','todo').brief,'只做文字')
   assert.throws(()=>cli('claim','todo','--agent','Codex'))
@@ -68,7 +68,7 @@ test('排除目录外引用、非法 ID、锁冲突和损坏的任务',t=>{
   job('start','--title','QA','--total','2')
   fixture(root,'04_成图/../test.png')
   assert.throws(()=>job('finish','--image','MX-009-A001'))
-  const folder=path.join(root,'.maxwell','jobs')
+  const folder=path.join(root,'.podflow','jobs')
   fs.writeFileSync(path.join(folder,'broken.json'),'{')
   assert.deepEqual(cli('info').problems,[])
   assert.throws(()=>cli('show','broken'))
@@ -76,17 +76,17 @@ test('排除目录外引用、非法 ID、锁冲突和损坏的任务',t=>{
   assert.throws(()=>job('finish'))
   assert.equal(cli('show','test').status,'running')
 })
-test('Maxwell 样式、作者、核心脚本及旧工作区的兼容标识',()=>{
+test('PODFLOW 样式、作者、核心脚本及旧工作区的兼容标识',()=>{
   const read=f=>fs.readFileSync(path.resolve(__dirname,'..',f),'utf8')
   assert.equal(JSON.parse(read('package.json')).author,'Maxwell')
-  assert.match(read('index.html'),/<html[^>]+class="Maxwell-studio"/)
+  assert.match(read('index.html'),/<html[^>]+class="PODFLOW-studio"/)
   const css=read('src/studio.css')
-  assert.doesNotMatch(css,/Maxwell-Maxwell-|--(?!Maxwell-)[a-zA-Z]/)
-  for(const [,cls] of css.matchAll(/\.([A-Za-z][\w-]*)/g))assert.match(cls,/^Maxwell-/)
+  assert.doesNotMatch(css,/PODFLOW-PODFLOW-|--(?!PODFLOW-)[a-zA-Z]/)
+  for(const [,cls] of css.matchAll(/\.([A-Za-z][\w-]*)/g))assert.match(cls,/^PODFLOW-/)
   for(const file of ['agents.js','studio.js','designer.js','core.js','catalog.js','personal.js','archive.js']){
     const js=read('src/'+file)
-    assert.match(js,/^\/\* Maxwell /)
-    assert.doesNotMatch(js,/class="(?!Maxwell-|\$)[a-zA-Z]/)
+    assert.match(js,/^\/\* PODFLOW /)
+    assert.doesNotMatch(js,/class="(?!PODFLOW-|\$)[a-zA-Z]/)
   }
   assert.match(read('src/studio.js'),/indexedDB.open\('maxwell-pod-v1-'/)
   assert.match(read('desktop/Studio.cs'),/studio.maxwell.test/)
@@ -95,14 +95,14 @@ test('Maxwell 样式、作者、核心脚本及旧工作区的兼容标识',()=>
 test('手工指定 SPU 后才在相应商品目录建立任务索引',t=>{
   const {root,job,cli}=setup(t)
   job('start','--title','QA','--total','2','--space','main','--spu','MX-015-D701')
-  const flow=path.join(root,'.maxwell','flows','main','MX-015-D701')
+  const flow=path.join(root,'.podflow','flows','main','MX-015-D701')
   assert.deepEqual(fs.readdirSync(flow),['test.job'])
   cli('start','unrelated','--agent','Codex','--title','QA','--total','1')
   assert.deepEqual(fs.readdirSync(flow),['test.job'])
   assert.deepEqual(cli('info').jobs,[])
   assert.deepEqual(cli('info','--space','main','--spu','MX-015-D701').jobs.map(j=>j.id),['test'])
   assert.deepEqual(cli('info','--space','main','--ref','MX-015').jobs,[])
-  fs.writeFileSync(path.join(root,'.maxwell','jobs','broken.json'),'{')
+  fs.writeFileSync(path.join(root,'.podflow','jobs','broken.json'),'{')
   fs.writeFileSync(path.join(flow,'broken.job'),'')
   assert.deepEqual(cli('info','--space','main','--spu','MX-015-D701').problems,['broken.json'])
   assert.throws(()=>cli('start','bad','--agent','Codex','--title','QA','--total','1','--space','main','--spu','../invalid'))

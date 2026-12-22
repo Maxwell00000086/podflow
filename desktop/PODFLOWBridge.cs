@@ -1,4 +1,4 @@
-// Maxwell · POD Studio local job record and verified image viewer.
+// PODFLOW local job record and verified image viewer.
 // Never expose the workspace as a WebView folder or run commands from a message.
 using System;
 using System.IO;
@@ -11,8 +11,10 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.Core;
 
-sealed partial class MaxwellBridge {
+sealed partial class PODFLOWBridge {
   public sealed class Request {
+    public int quantity {get;set;}
+    public string model {get;set;} public string speed {get;set;} public bool fastConfirmed {get;set;}
     public string op {get;set;}
     public string title {get;set;}
     public string note {get;set;}
@@ -33,6 +35,8 @@ sealed partial class MaxwellBridge {
     public string[] extra {get;set;}
   }
   public sealed class Job {
+    public string model {get;set;} public string speed {get;set;}
+    public string batch {get;set;} public string variant {get;set;} public string duplicate {get;set;}
     public int schema {get;set;} public int done {get;set;} public int total {get;set;}
     public string id {get;set;} public string title {get;set;} public string agent {get;set;} public string status {get;set;} public string note {get;set;} public string updated {get;set;} public string created {get;set;} public string brief {get;set;}
     public string context {get;set;}
@@ -58,11 +62,14 @@ sealed partial class MaxwellBridge {
   readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=32*1024*1024,RecursionLimit=12};
   readonly Dictionary<string,string> media=new Dictionary<string,string>();
   string last;
-  const string album="06_CSV/Maxwell-gallery.json", folder=".maxwell/jobs";
-  public MaxwellBridge(CoreWebView2 view,string host,string project){
+  const string album="06_CSV/PODFLOW-gallery.json";
+  readonly string folder,storage;
+  public PODFLOWBridge(CoreWebView2 view,string host,string project){
     core=view;origin="https://"+host;root=Path.GetFullPath(project);
+    storage=Directory.Exists(Local(".maxwell"))&&!Directory.Exists(Local(".podflow"))?".maxwell":".podflow";
+    folder=storage+"/jobs";
     core.Settings.IsWebMessageEnabled=true;
-    core.AddWebResourceRequestedFilter("https://media.maxwell.invalid/Maxwell-media/*",CoreWebView2WebResourceContext.All);
+    core.AddWebResourceRequestedFilter("https://media.podflow.invalid/PODFLOW-media/*",CoreWebView2WebResourceContext.All);
     core.WebResourceRequested+=ReadImage;
     core.WebMessageReceived+=Receive;
   }
@@ -83,12 +90,12 @@ sealed partial class MaxwellBridge {
       using(var reader=new StreamReader(input,Encoding.UTF8))return reader.ReadToEnd();
     }
   }
-  // Maxwell · read only the selected flow's index and directly linked jobs.
+  // PODFLOW · read only the selected flow's index and directly linked jobs.
   string flowPath,flowSpace; string[] linked=new string[0];
-  static string Flow(Request r){
+  string Flow(Request r){
     var key=!String.IsNullOrEmpty(r.spu)?r.spu:!String.IsNullOrEmpty(r.context)?r.context:"inbox";
-    if(!Regex.IsMatch(r.space??"",@"^(main|[a-f0-9-]{36})\z")||!Regex.IsMatch(key,@"^(inbox|MX-\d+(-D\d+)?)\z"))throw new InvalidDataException();
-    return ".maxwell/flows/"+r.space+"/"+key;
+    if(!Regex.IsMatch(r.space??"",@"^(main|[a-f0-9-]{36})\z")||!Regex.IsMatch(key,@"^(inbox|(?:MX|PODFLOW)-\d+(-D\d+)?)\z"))throw new InvalidDataException();
+    return storage+"/flows/"+r.space+"/"+key;
   }
   void SetFlow(Request r){
     var next=Flow(r);var ids=r.ids??new string[0];
@@ -175,11 +182,11 @@ sealed partial class MaxwellBridge {
     core.PostWebMessageAsJson(json.Serialize(new{type="snapshot",flow=flowPath,jobs=jobs,images=images,issues=issues,root=root}));
     last=version;
   }
-  // Maxwell · only a hash registered in the gallery can become a preview.
+  // PODFLOW · only a hash registered in the gallery can become a preview.
   async void ReadImage(object sender,CoreWebView2WebResourceRequestedEventArgs e){
     var defer=e.GetDeferral();
     try{
-      var token=new Uri(e.Request.Uri).AbsolutePath.Substring("/Maxwell-media/".Length);
+      var token=new Uri(e.Request.Uri).AbsolutePath.Substring("/PODFLOW-media/".Length);
       string relative;
       if(!media.TryGetValue(token,out relative))throw new IOException();
       var bytes=await Task.Run(()=>{

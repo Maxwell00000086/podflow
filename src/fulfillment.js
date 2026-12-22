@@ -1,4 +1,4 @@
-/* Maxwell · derive Shopify files, exact URL matches, product milestones and scoped tasks. */
+/* PODFLOW · Maxwell · MIT · derive Shopify files, exact URL matches, product milestones and scoped tasks. */
 (function(root){
 'use strict'
 const pod=typeof module==='undefined'?root.POD:require('./core.js')
@@ -60,5 +60,5 @@ function matches(j,filter){
 }
 const api={stable,records,signature,fileName,plan,current,status,scope,matches}
 if(typeof module!=='undefined')module.exports=api
-else root.MaxwellFlow=api
+else root.PODFLOWFlow=api
 })(globalThis)

@@ -1,12 +1,12 @@
-// Maxwell · read-only Shopify Files lookup. No file upload or product mutation.
+// PODFLOW · Maxwell · MIT · read-only Shopify Files lookup. No file upload or product mutation.
 'use strict'
 const version='2026-10'
-const query='query MaxwellFiles($q:String!, $after:String){files(first:100,after:$after,query:$q){nodes{... on MediaImage{fileStatus image{url}}}pageInfo{hasNextPage endCursor}}}'
+const query='query PODFLOWFiles($q:String!, $after:String){files(first:100,after:$after,query:$q){nodes{... on MediaImage{fileStatus image{url}}}pageInfo{hasNextPage endCursor}}}'
 async function lookup(req,env=process.env,send=fetch){
-  const shop=String(env.MAXWELL_SHOPIFY_STORE||'').trim().toLowerCase()
-  const token=env.MAXWELL_SHOPIFY_READ_TOKEN
+  const shop=String(env.PODFLOW_SHOPIFY_STORE||env.MAXWELL_SHOPIFY_STORE||'').trim().toLowerCase()
+  const token=env.PODFLOW_SHOPIFY_READ_TOKEN||env.MAXWELL_SHOPIFY_READ_TOKEN
   if(!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop)||!token)throw Error('请配置店铺和只读访问令牌，或直接粘贴已上传文件的链接。')
-  if(!Array.isArray(req.names)||!req.names.length||req.names.length>500||req.names.some(x=>!/^MX-\d+-D\d+-A\d+\.(webp|png)$/.test(x)))throw Error('每次请选择 1 至 500 张工作台导出的图片。')
+  if(!Array.isArray(req.names)||!req.names.length||req.names.length>500||req.names.some(x=>!/^(?:MX|PODFLOW)-\d+-D\d+-A\d+\.(webp|png)$/.test(x)))throw Error('每次请选择 1 至 500 张工作台导出的图片。')
   const urls=new Set()
   for(let i=0;i<req.names.length;i+=20){
     let after=null

@@ -1,4 +1,4 @@
-/* Maxwell POD Studio · offline domain logic */
+/* PODFLOW · Maxwell · MIT · offline domain logic */
 (function(root){
 'use strict'
 const id=n=>String(n).padStart(3,'0')
@@ -16,7 +16,7 @@ function blankPrompt(r){
 }
 function designPrompt(r,p,b,color=''){
   if(b&&p.coverage!=='local'){
-    const dye=typeof module==='undefined'?root.MaxwellDye:require('./dye.js')
+    const dye=typeof module==='undefined'?root.PODFLOWDye:require('./dye.js')
     return dye.full({r,b,theme:p.theme,idea:p.brief,color,scene:p.scene,art:!!p.art})
   }
   return [
@@ -35,7 +35,34 @@ function newProduct(db,r,theme,brief,art){
   const b=r.blanks.filter(b=>b.ok).at(-1)
   const draft={id:r.id+'-D'+id(n),ref:r.id,bid:b?.id||'',theme,brief,art,title:'',description:'',colors:'',sizes:'',price:'',media:[],rights:false,exclude:[],supplier:''}
   const reference=db.references?.find(x=>x.id===db.defaultRef)
-  return reference&&root.MaxwellMarket?root.MaxwellMarket.adopt(draft,reference):draft
+  return reference&&root.PODFLOWMarket?root.PODFLOWMarket.adopt(draft,reference):draft
+}
+// PODFLOW · Maxwell · stage all approved designs before changing the current workspace.
+function seriesDrafts(db,r,b,entries,parent){
+  if(!b?.ok||!r?.blanks.includes(b)||!entries.length||entries.length>100)throw Error('请选择有效白模和成图。')
+  if(parent&&(parent.ref!==r.id||parent.bid!==b.id))throw Error('原商品的白模已更改。')
+  const used=new Set(db.products.flatMap(p=>p.media.map(m=>m.job).filter(Boolean)))
+  const temp={...db,defaultRef:'',products:db.products.slice()}
+  const out=[],group=entries[0].job.batch
+  for(const {job:j,file} of entries){
+    if(!group||j.batch!==group||used.has(j.id)||j.status!=='done'||j.duplicate||j.stage!=='design'||!file||
+      j.space!==db.space||j.source!==r.id+'-'+b.id||(j.spu||'')!==(parent?.id||''))throw Error('存在已采用或不属于本批的任务，未新增商品。')
+    used.add(j.id)
+    const no=j.variant.split('/')[0].padStart(3,'0')
+    const p=newProduct(temp,r,(parent?.theme||j.title)+' · '+no,j.brief,parent?.art||null)
+    p.bid=b.id;p.coverage=parent?.coverage||'full';p.scene=parent?.scene??0
+    p.description='';p.sources={};p.values={}
+    const list=options(parent?.colors||'')
+    const c=list.find(x=>x.code===j.color)||(list.length===1?list[0]:null)
+    if(c)p.colors=c.code+'='+c.label
+    p.sizes=parent?.sizes||''
+    if(parent?.title)p.title=parent.title+' · '+no
+    if(parent?.exclude)p.exclude=parent.exclude.filter(s=>s.startsWith(parent.id+'-')).map(s=>p.id+s.slice(parent.id.length))
+    p.media.push({id:'A001',role:'主图',color:c?.code||'',file,job:j.id,tool:j.agent+' CLI',time:j.updated,
+      prompt:j.prompt,exact:true,ok:true,url:'',alt:'',place:''})
+    temp.products.push(p);out.push(p)
+  }
+  return out
 }
 function options(text){
   if(!text.trim())return []
@@ -78,7 +105,8 @@ function issues(db,p){
   if(!imgs.length)errs.push('无已选用的展示图')
   if(imgs.length>250)errs.push('每款最多 250 张商品图片')
   if(imgs.some(m=>!linkOK(m.url)))errs.push('展示图需有效的公网 HTTPS 直链')
-  if(new Set(imgs.map(m=>m.url)).size!==imgs.length)errs.push('展示图链接重复')
+  const links=imgs.map(m=>m.url?.trim()).filter(Boolean)
+  if(new Set(links).size!==links.length)errs.push('展示图链接重复')
   if(imgs.some(m=>!m.alt.trim()||m.alt.length>512||/^[=+\-@]/.test(m.alt.trim())))errs.push('需有效图片描述（1–512 字）')
   try{
     const vars=variants(p)
@@ -143,7 +171,7 @@ function skuRows(ps){
   }
   return rows
 }
-const api={id,low,blankPrompt,designPrompt,newProduct,options,variants,issues,linkOK,sales,shopify,csv,bytes,ext,mediaName,manifest,skuRows}
+const api={id,low,blankPrompt,designPrompt,newProduct,seriesDrafts,options,variants,issues,linkOK,sales,shopify,csv,bytes,ext,mediaName,manifest,skuRows}
 if(typeof module!=='undefined')module.exports=api
 else root.POD=api
 })(globalThis)

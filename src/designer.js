@@ -1,4 +1,4 @@
-/* Maxwell · local typographic mockup. Original garment bytes remain untouched. */
+/* PODFLOW · Maxwell · MIT · local typographic mockup. Original garment bytes remain untouched. */
 function paintProof(canvas,base,motif,c,lines){
   const w=base?.naturalWidth||1086,h=base?.naturalHeight||1448
   canvas.width=w;canvas.height=h
@@ -96,47 +96,48 @@ function catMatches(){
 }
 function catList(){
   const s=session(),visible=catMatches()
-  return visible.map(t=>`<button data-us="pick" data-id="${t.id}" class="Maxwell-topic ${s.c.id===t.id?'Maxwell-chosen':''}"><span><b>${esc(t.title)}</b><small>${esc(t.en)}</small></span>${ic(s.c.id===t.id?'check':'right',15)}</button>`).join('')||'<p>没有匹配的主题，可切换到自由创作。</p>'
+  return visible.map(t=>`<button data-us="pick" data-id="${t.id}" class="PODFLOW-topic ${s.c.id===t.id?'PODFLOW-chosen':''}"><span><b>${esc(t.title)}</b><small>${esc(t.en)}</small></span>${ic(s.c.id===t.id?'check':'right',15)}</button>`).join('')||'<p>没有匹配的主题，可切换到自由创作。</p>'
 }
 function recipeList(){
   const ps=db.products.filter(p=>p.ref===state.ref&&p.recipe)
-  return ps.length?`<div class="Maxwell-savedthemes"><h3>已保存方案</h3>${ps.slice().reverse().map(p=>`<button class="Maxwell-topic" data-us="open" data-id="${p.id}"><span><b>${esc(p.theme)}</b><small>${p.id} · ${p.bid}</small></span>${ic('right',16)}</button>`).join('')}</div>`:''
+  return ps.length?`<div class="PODFLOW-savedthemes"><h3>已保存方案</h3>${ps.slice().reverse().map(p=>`<button class="PODFLOW-topic" data-us="open" data-id="${p.id}"><span><b>${esc(p.theme)}</b><small>${p.id} · ${p.bid}</small></span>${ic('right',16)}</button>`).join('')}</div>`:''
 }
 function design(){
   const r=ref()
-  if(USpace.view==='legacy')return '<div class="Maxwell-modebar">'+btn('studioMode','返回美国主题库','left','Maxwell-mini')+'</div>'+customDesign()
+  if(USpace.view==='legacy')return '<div class="PODFLOW-modebar">'+btn('studioMode','返回美国主题库','left','PODFLOW-mini')+'</div>'+customDesign()
   const s=session(),c=s.c,t=US.find(c.id),b=picked()
   const dark=c.ink>7,whole=s.mode==='ai'
   const slider=(k,name,min,max)=>`<label>${name} <input type="range" data-config="${k}" min="${min}" max="${max}" value="${c[k]}"><output>${c[k]}%</output></label>`
   return head('美国 POD 主题库','按文化和兴趣选题。可以更换设计方向，也可以只替换订单文字。',chooseRef()+btn('freeMode','自由创作','edit'))+
-  `<div class="Maxwell-usgrid"><aside class="Maxwell-panel Maxwell-librarymenu"><div class="Maxwell-between"><h2>主题</h2><span class="Maxwell-tag">${US.catalog.length} 款</span></div>
-    <label class="Maxwell-search">${ic('search')}<input type="search" name="us-search" placeholder="球迷 / Racing / 宠物" value="${esc(USpace.q)}"></label>
+  `<div class="PODFLOW-usgrid"><aside class="PODFLOW-panel PODFLOW-librarymenu"><div class="PODFLOW-between"><h2>主题</h2><span class="PODFLOW-tag">${US.catalog.length} 款</span></div>
+    <label class="PODFLOW-search">${ic('search')}<input type="search" name="us-search" placeholder="球迷 / Racing / 宠物" value="${esc(USpace.q)}"></label>
     <select name="category" aria-label="筛选文化类别">${opts([['','全部 '+categoryNames.length+' 类'],...categoryNames],USpace.filter)}</select>
     <div id="catlist">${catList()}</div>${recipeList()}
     <p>2026.12 选题快照 · 非销量榜</p></aside>
-    <section class="Maxwell-panel Maxwell-proofpanel"><div class="Maxwell-between"><div><h2>${esc(t.title)}</h2><p>${esc(t.en)} · ${t.group}</p></div>${btn('variation','换构图','star','Maxwell-mini')}</div>
-    ${b?`<div class="Maxwell-baseSelect"><select aria-label="复用已有底图" name="reuse">${opts(r.blanks.map(x=>[x.id,x.id+' · '+x.mode+(x.ok?' · 已确认':' · 待核对')]),b.id)}</select>
-      ${btn('viewBlank','核对','zoom','Maxwell-mini','data-id="'+b.id+'"')}</div>`:'<p class="Maxwell-tip">当前用排版板预览。回传版型底图后可以预览上身效果。</p>'}
-    <div class="Maxwell-proof"><canvas id="proof" aria-label="本地排版预览"></canvas><span id="proofbadge"></span></div>
-    <div class="Maxwell-between"><span id="proofcount"></span><div class="Maxwell-row">${act('prevProof','上一条','left') }${act('nextProof','下一条','right')}</div></div>
-    ${whole?`<section class="Maxwell-panels"><h3 id="Maxwell-direction"></h3><p id="Maxwell-concept"></p><p>前身放主景，双袖画独立纹样。保留袖窿、腋窝阴影和前后遮挡。核对后再采用成图。</p></section>`:`<div class="Maxwell-knobs">${slider('cx','水平',12,88)}${slider('cy','垂直',12,88)}${slider('width','宽度',12,68)}</div>
+    <section class="PODFLOW-panel PODFLOW-proofpanel"><div class="PODFLOW-between"><div><h2>${esc(t.title)}</h2><p>${esc(t.en)} · ${t.group}</p></div>${btn('variation','换构图','star','PODFLOW-mini')}</div>
+    ${b?`<div class="PODFLOW-baseSelect"><select aria-label="复用已有底图" name="reuse">${opts(r.blanks.map(x=>[x.id,x.id+' · '+x.mode+(x.ok?' · 已确认':' · 待核对')]),b.id)}</select>
+      ${btn('viewBlank','核对','zoom','PODFLOW-mini','data-id="'+b.id+'"')}</div>`:'<p class="PODFLOW-tip">当前用排版板预览。回传版型底图后可以预览上身效果。</p>'}
+    <div class="PODFLOW-proof"><canvas id="proof" aria-label="本地排版预览"></canvas><span id="proofbadge"></span></div>
+    <div class="PODFLOW-between"><span id="proofcount"></span><div class="PODFLOW-row">${act('prevProof','上一条','left') }${act('nextProof','下一条','right')}</div></div>
+    ${whole?`<section class="PODFLOW-panels"><h3 id="PODFLOW-direction"></h3><p id="PODFLOW-concept"></p><p>前身放主景，双袖画独立纹样。保留袖窿、腋窝阴影和前后遮挡。核对后再采用成图。</p></section>`:`<div class="PODFLOW-knobs">${slider('cx','水平',12,88)}${slider('cy','垂直',12,88)}${slider('width','宽度',12,68)}</div>
     <p>本地平面预览，未模拟褶皱位移、袖带改色或前景遮挡。${dark?'浅色字适合深底。':''}</p>`}
     </section>
-    <section class="Maxwell-panel Maxwell-editor"><div class="Maxwell-toggle">${['ai','hybrid'].map((v,i)=>`<button data-us="route" data-id="${v}" class="${s.mode===v?'Maxwell-current':''}">${i?'局部套版':'整衣满版'}</button>`).join('')}</div>
-    ${whole?select('scene','整衣构图',MaxwellDye.routes.map(([label],i)=>[String(i),label]),String(c.scene||0)):''}
-    <div class="Maxwell-pair">${select('layout',whole?'字体方向':'排版',US.layouts.map((x,i)=>[String(i),x]),String(c.layout))}${select('ink','印花配色',US.palettes.map(([x],i)=>[String(i),x]),String(c.ink))}</div>
+    <section class="PODFLOW-panel PODFLOW-editor"><div class="PODFLOW-toggle">${['ai','hybrid'].map((v,i)=>`<button data-us="route" data-id="${v}" class="${s.mode===v?'PODFLOW-current':''}">${i?'局部套版':'整衣满版'}</button>`).join('')}</div>
+    ${whole?PODFLOWBatch.render('PODFLOW-quantity',s.quantity||1):''}
+    ${whole?select('scene','整衣构图',PODFLOWDye.routes.map(([label],i)=>[String(i),label]),String(c.scene||0)):''}
+    <div class="PODFLOW-pair">${select('layout',whole?'字体方向':'排版',US.layouts.map((x,i)=>[String(i),x]),String(c.layout))}${select('ink','印花配色',US.palettes.map(([x],i)=>[String(i),x]),String(c.ink))}</div>
     ${area('idea','图案构思 · 可编辑',c.idea,'主角、动作、环境与细节',2)}
-    <div class="Maxwell-row">${btn('loadMotif',s.art?'更换图案参考':whole?'导入整衣风格参考':'导入透明图案','up','Maxwell-mini') }${s.art?act('dropMotif','移除参考图案','x'):btn('masterUS','下载无字图案任务','down','Maxwell-mini')}</div>
+    <div class="PODFLOW-row">${btn('loadMotif',s.art?'更换图案参考':whole?'导入整衣风格参考':'导入透明图案','up','PODFLOW-mini') }${s.art?act('dropMotif','移除参考图案','x'):btn('masterUS','下载无字图案任务','down','PODFLOW-mini')}</div>
     ${whole?'<p>可选一张成衣图作为配色、笔触和构图参考。版型取自白模。三行均清空可生成无字图案。</p>':''}
-    <div class="Maxwell-typefields">${c.lines.map((line,i)=>field('line'+i,['上行','主文字','下行'][i],line,'留空不印')).join('')}</div>
-    <div><div class="Maxwell-between"><b>变量数据</b><div class="Maxwell-row">${btn('csvUS','模板','down','Maxwell-mini') }${btn('importUS','导入 CSV','up','Maxwell-mini')}</div></div>
+    <div class="PODFLOW-typefields">${c.lines.map((line,i)=>field('line'+i,['上行','主文字','下行'][i],line,'留空不印')).join('')}</div>
+    <div><div class="PODFLOW-between"><b>变量数据</b><div class="PODFLOW-row">${btn('csvUS','模板','down','PODFLOW-mini') }${btn('importUS','导入 CSV','up','PODFLOW-mini')}</div></div>
     <textarea name="orders" aria-label="订单数据" rows="4" spellcheck="false">${esc(s.csv)}</textarea>
-    <p>每行一单，也可粘贴表格。印字和图案构思均可用 {变量}，例如 {mascot}。表头须与变量对应。<button class="Maxwell-exampleLink" data-action="variableHelp">查看例子</button></p></div>
-    ${whole?`<details id="Maxwell-negatives"><summary>版型保护与否定词 · 已启用</summary><p>${esc(MaxwellDye.guard)}</p>${area('negative','本款追加否定词',c.negative||'','例如 手腕消失、袖口错位、腋下补画、衣摆被裁切',2,'maxlength="500"')}</details>`:''}
+    <p>每行一单，也可粘贴表格。印字和图案构思均可用 {变量}，例如 {mascot}。表头须与变量对应。<button class="PODFLOW-exampleLink" data-action="variableHelp">查看例子</button></p></div>
+    ${whole?`<details id="PODFLOW-negatives"><summary>版型保护与否定词 · 已启用</summary><p>${esc(PODFLOWDye.guard)}</p>${area('negative','本款追加否定词',c.negative||'','例如 手腕消失、袖口错位、腋下补画、衣摆被裁切',2,'maxlength="500"')}</details>`:''}
     <details id="textreview"><summary>编辑 AI 补充要求并查看本条提示词</summary>${area('notes','构图与风格补充',c.notes,'如 丝网印刷，只用两色。请勿填写订单信息。',2)}<pre id="promptView"></pre></details>
     <div id="ordermsg"></div>
-    ${MaxwellRuns.enabled()&&whole?'<button class="Maxwell-btn Maxwell-primary" data-run="design">用 Codex 制作整衣满版</button>':''}
-    <div class="Maxwell-row">${btn('saveUS','保存为商品','box') }${btn('exportUS',s.mode==='hybrid'?'导出本地套版':'导出 AI 任务','down','Maxwell-primary')}</div>
+    ${PODFLOWRuns.enabled()&&whole?'<button class="PODFLOW-btn PODFLOW-primary" data-run="design">用 Codex 制作整衣满版</button>':''}
+    <div class="PODFLOW-row">${btn('saveUS','保存为商品','box') }${btn('exportUS',s.mode==='hybrid'?'导出本地套版':'导出 AI 任务','down','PODFLOW-primary')}</div>
     <p>一个设计对应一个 SPU。订单文字仅用于本次预览与导出，不写入商品或 Shopify。导出文件包含明文，请妥善保管。</p>
     </section></div>`
 }
@@ -158,15 +159,17 @@ async function refreshProof(){
   const msg=$('#ordermsg'),exp=$('[data-action="exportUS"]')
   exp.disabled=true
   try{
+    const quantity=s.mode==='ai'?PODFLOWBatch.read($('#PODFLOW-quantity')):1
+    if(s.mode==='ai')s.quantity=quantity
     const gs=US.resolve(c,s.csv),count=gs.reduce((n,g)=>n+g.orders.length,0)
     s.index=(s.index+gs.length)%gs.length
     const group=gs[s.index],cs=US.concepts(c,gs)
     const effective={...c,idea:group.idea,notes:group.notes}
     $('#proofcount').textContent='设计 '+(s.index+1)+' / '+gs.length+' · '+group.orders.length+' 条记录'
     if(s.mode==='ai'){
-      const [name,plan]=MaxwellDye.direction(c)
-      $('#Maxwell-direction').textContent=name+' · '+US.palettes[c.ink][0]
-      $('#Maxwell-concept').textContent=plan
+      const [name,plan]=PODFLOWDye.direction(c)
+      $('#PODFLOW-direction').textContent=name+' · '+US.palettes[c.ink][0]
+      $('#PODFLOW-concept').textContent=plan
     }
     $('#proofbadge').textContent=s.mode==='ai'?(b?'白模预览 · 生成后审核整衣效果':'等待版型底图'):(b?'底图 '+b.id:'排版板')+(s.art?' · 图案与文字':' · 纯文字预览')
     const [base,art]=await Promise.all([loadRaster(b?.file),loadRaster(s.art)])
@@ -175,18 +178,18 @@ async function refreshProof(){
       output.width=base?.naturalWidth||720;output.height=base?.naturalHeight||720
       if(base)output.getContext('2d').drawImage(base,0,0)
     }else paintProof(output,base,art,c,group.lines)
-    $('#promptView').textContent=s.mode==='hybrid'?(s.art?'复用已上传的图案，无需 AI。':'无字图案任务 '+group.concept+'\n'+US.master(effective))+'\n\n本地印字\n'+group.lines.join('\n'):b?US.full(effective,group.lines,ref(),b,!!art):'需先回传一张底图。'
-    const tasks=s.mode==='hybrid'?0:gs.length
-    msg.innerHTML=`<p class="Maxwell-tip">${count} 条记录 · ${gs.length} 份设计 · ${cs.length} 种构思 · ${tasks} 份整图 AI 任务<br>${s.mode==='hybrid'?(s.art?'复用已导入图案，文字在本机合成。':'当前仅排印文字。需要图形时请先导入无字母稿。'):'导出任务包不会执行。直接制作时仅提交当前设计。'}${b?.ok?'':' 请先核对并确认底图后导出。'}</p>`
+    $('#promptView').textContent=s.mode==='hybrid'?(s.art?'复用已上传的图案，无需 AI。':'无字图案任务 '+group.concept+'\n'+US.master(effective))+'\n\n本地印字\n'+group.lines.join('\n'):b?PODFLOWBatch.plans(US.full(effective,group.lines,ref(),b,!!art),quantity).map(v=>v.prompt).join('\n\n────────\n\n'):'需先回传一张底图。'
+    const tasks=s.mode==='hybrid'?0:gs.length*quantity
+    msg.innerHTML=`<p class="PODFLOW-tip">${count} 条记录 · ${gs.length} 份设计 · ${cs.length} 种构思 · ${tasks} 份整图 AI 任务<br>${s.mode==='hybrid'?(s.art?'复用已导入图案，文字在本机合成。':'当前仅排印文字。需要图形时请先导入无字母稿。'):'下载仅保存任务包。桌面执行本条设计，共 '+quantity+' 张。'}${b?.ok?'':' 请先核对并确认底图后导出。'}</p>`
     if(cs.length>1&&(s.art||s.mode==='hybrid')){
-      msg.innerHTML+='<p class="Maxwell-alert">有多种图案构思，请按构思分批套版，或移除共用图案后选择 AI 整图。</p>'
+      msg.innerHTML+='<p class="PODFLOW-alert">有多种图案构思，请按构思分批套版，或移除共用图案后选择 AI 整图。</p>'
       exp.disabled=true
     }else exp.disabled=!b?.ok
   }catch(e){
     if(token!==USpace.load)return
     output.width=1;output.height=1;$('#promptView').textContent='';$('#proofcount').textContent='请检查输入'
     $('#proofbadge').textContent='等待变量数据'
-    msg.innerHTML='<p class="Maxwell-alert">'+esc(e.message)+'</p>'
+    msg.innerHTML='<p class="PODFLOW-alert">'+esc(e.message)+'</p>'
     if(b?.file)loadRaster(b.file).then(base=>{if(token===USpace.load){output.width=base.naturalWidth;output.height=base.naturalHeight;output.getContext('2d').drawImage(base,0,0)}}).catch(()=>{})
   }
 }
@@ -212,6 +215,7 @@ function openDesign(p){
 }
 async function exportDesign(){
   const s=session(),r=ref(),b=picked(),c=structuredClone(s.c),ai=s.mode==='ai'
+  const quantity=ai?PODFLOWBatch.read($('#PODFLOW-quantity')):1
   const groups=US.resolve(c,s.csv)
   const cs=US.concepts(c,groups)
   if(cs.length>1&&(!ai||s.art))throw Error('请按图案构思分别套版。')
@@ -223,16 +227,18 @@ async function exportDesign(){
   const input='source.'+POD.ext(b.file)
   if(ai)files.push([input,POD.bytes(b.file)])
   if(p.art)files.push(['motif.'+POD.ext(p.art),POD.bytes(p.art)])
-  files.push(['recipe.json',JSON.stringify({author:'Maxwell',ref:p.ref,bid:p.bid,spu:p.id,recipe:c},null,2)])
+  files.push(['recipe.json',JSON.stringify({app:'PODFLOW',author:'Maxwell',ref:p.ref,bid:p.bid,spu:p.id,quantity,recipe:c},null,2)])
   const canvas=document.createElement('canvas')
   const [base,art]=ai?[]:await Promise.all([loadRaster(b.file),loadRaster(p.art)])
   const button=$('[data-action="exportUS"]')
   try{
     button.disabled=true
     for(const g of groups){
-      const id=p.id+'-'+g.key
+      const plans=ai?PODFLOWBatch.plans(US.full({...c,idea:g.idea,notes:g.notes},g.lines,r,b,!!p.art),quantity):[{suffix:'',prompt:JSON.stringify({layout:US.layouts[c.layout],palette:US.palettes[c.ink],cx:c.cx,cy:c.cy,width:c.width})}]
+      for(const variant of plans){
+      const id=p.id+'-'+g.key+variant.suffix
       const path=ai?'prompts/'+id+'.txt':'proofs/'+id+'.png'
-      const spec=ai?US.full({...c,idea:g.idea,notes:g.notes},g.lines,r,b,!!p.art):JSON.stringify({layout:US.layouts[c.layout],palette:US.palettes[c.ink],cx:c.cx,cy:c.cy,width:c.width})
+      const spec=variant.prompt
       if(ai)files.push([path,spec])
       else{
         paintProof(canvas,base,art,c,g.lines)
@@ -241,10 +247,11 @@ async function exportDesign(){
         files.push([path,new Uint8Array(await blob.arrayBuffer())])
       }
       for(const order of g.orders)rows.push([stamp,order,p.id,p.ref+'-'+p.bid,p.theme,id,...g.lines,ai?'AI 计划':'本地预览，待核对',path,ai?'未调用模型':'Canvas',spec])
+      }
     }
-    files.push(['orders.csv',POD.csv(rows)],['README.txt','Maxwell POD Studio · '+(ai?'每个 prompts 文本配合共用 source 和可选 motif，分别交给图像编辑工具。尚未执行生图。':'proofs 为同一底图上的平面套版预览，未处理立体褶皱、遮挡或印刷校色。')+' orders.csv 为内部订单映射表，请勿导入店铺。文件含个性化信息。'])
+    files.push(['orders.csv',POD.csv(rows)],['README.txt','PODFLOW · '+(ai?'每个 prompts 文本配合共用 source 和可选 motif，分别交给图像编辑工具。尚未执行生图。':'proofs 为同一底图上的平面套版预览，未处理立体褶皱、遮挡或印刷校色。')+' orders.csv 为内部订单映射表，请勿导入店铺。文件含个性化信息。'])
     download(p.id+'-'+(ai?'tasks':'proofs')+'-'+stamp+'.zip',makeZip(files))
-    note('已打包 '+groups.length+' 份设计，共用 '+p.id)
+    note('已打包 '+(groups.length*quantity)+' 份设计，共用 '+p.id)
     if(state.step===3)render()
   }finally{button.disabled=false}
 }
@@ -309,8 +316,9 @@ A03,RIVER CITY,HAWKS,07</pre>
   render()
 }
 function syncConfig(el){
-  if(!el.closest('.Maxwell-usgrid'))return
+  if(!el.closest('.PODFLOW-usgrid'))return
   const k=el.name,s=session(),c=s.c
+  if(el.closest('#PODFLOW-quantity')){refreshProof();return}
   if(k==='us-search'){USpace.q=el.value;$('#catlist').innerHTML=catList();return}
   if(k==='category'){USpace.filter=el.value;$('#catlist').innerHTML=catList();return}
   if(k==='reuse'){USpace.pick=el.value;render();return}

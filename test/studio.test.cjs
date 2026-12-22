@@ -1,4 +1,4 @@
-// Maxwell · all test data fictional, no network
+// PODFLOW · Maxwell · MIT · all test data fictional, no network
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const P=require('../src/core.js')
@@ -94,13 +94,13 @@ test('Shopify 商品首行写入描述，保护文本，SKU 表保留描述和�
  assert.ok(rows.slice(2).every(r=>r[idx]===''))
  assert.equal(P.skuRows([p])[1].at(-1),p.description)
 })
-test('Maxwell 独立工作区新商品不会与本机其他工作区 SPU 冲突',()=>{
+test('PODFLOW 独立工作区新商品不会与本机其他工作区 SPU 冲突',()=>{
  const {p,r}=init()
  const data={refs:[r],products:[],others:[{refs:[],products:[p]}]}
  assert.equal(P.newProduct(data,r,'Other','').id,'MX-009-D002')
 })
 
-test('Maxwell 上架与草稿 CSV 仅切换首行状态，缺主图链接阻止导出',()=>{
+test('PODFLOW 上架与草稿 CSV 仅切换首行状态，缺主图链接阻止导出',()=>{
  const {db,p}=init()
  assert.deepEqual(P.shopify(db,[p],true)[1].slice(2,4),['true','active'])
  assert.deepEqual(P.shopify(db,[p])[1].slice(2,4),['false','draft'])

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Maxwell · local task protocol. One atomic record per job, no server or login.
+// PODFLOW · Maxwell · MIT · local task protocol. One atomic record per job, no server or login.
 'use strict'
 const fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto')
 const key=/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$/
@@ -17,6 +17,8 @@ function count(v,min=0){
   check(/^(0|[1-9]\d{0,5})$/.test(String(v))&&+v>=min,'进度必须是 '+min+' 至 999999 的整数')
   return Number(v)
 }
+// PODFLOW · preserve the existing per-repository job history when upgrading.
+const store=root=>fs.existsSync(path.join(root,'.maxwell'))&&!fs.existsSync(path.join(root,'.podflow'))?'.maxwell':'.podflow'
 function filesAt(root,parts){
   let f=path.resolve(root)
   for(const name of parts){
@@ -37,7 +39,7 @@ function readTask(file){
   return j
 }
 function gallery(root){
-  const file=filesAt(root,['06_CSV','Maxwell-gallery.json'])
+  const file=filesAt(root,['06_CSV','PODFLOW-gallery.json'])
   if(!fs.existsSync(file))return []
   const g=json(file)
   check(g.schema===1&&Array.isArray(g.images),'请刷新图片清单')
@@ -54,27 +56,27 @@ function verified(root,id){
 }
 function info(root,filters){
   const jobs=[],problems=[]
-  // Maxwell · startup is discovery only. Open just the selected product's job markers.
+  // PODFLOW · startup is discovery only. Open just the selected product's job markers.
   if(filters.length){
     const [a,space,b,scope]=filters
     check(filters.length===4&&a==='--space'&&/^(main|[a-f0-9-]{36})$/.test(space)&&
-      (b==='--spu'&&/^MX-\d+-D\d+$/.test(scope)||b==='--ref'&&/^MX-\d+$/.test(scope)),
+      (b==='--spu'&&/^(?:MX|PODFLOW)-\d+-D\d+$/.test(scope)||b==='--ref'&&/^(?:MX|PODFLOW)-\d+$/.test(scope)),
       '请使用 info --space 工作区ID --spu 商品编号 或 --ref 素材编号')
-    const index=filesAt(root,['.maxwell','flows',space,scope])
+    const index=filesAt(root,[store(root),'flows',space,scope])
     for(const f of fs.existsSync(index)?fs.readdirSync(index):[]){
       if(!/^[\w-]+\.job$/.test(f))continue
       const name=f.slice(0,-4)+'.json'
       try{
-        const j=readTask(filesAt(root,['.maxwell','jobs',name]))
+        const j=readTask(filesAt(root,[store(root),'jobs',name]))
         if(j.space!==space||(j.spu||j.context)!==scope)continue
-        const {id,title,agent,status,done,total,updated,images}=j
-        jobs.push({id,title,agent,status,done,total,updated,images})
+        const {id,title,agent,status,done,total,updated,images,batch,variant,duplicate}=j
+        jobs.push({id,title,agent,status,done,total,updated,images,batch,variant,duplicate})
       }catch{problems.push(name)}
     }
   }
   jobs.sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))
-  const available=['dist/Maxwell-0.7/Maxwell POD Studio.exe','Maxwell POD Studio.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
-  return {project:'Maxwell POD Studio',desktop:available||null,notice:available?'已找到 Maxwell POD Studio 独立桌面版。打开「Agent 进度」查看任务和生产图片。':'Maxwell POD Studio 提供独立桌面版，当前副本需要先在 Windows 构建。',
+  const available=['dist/PODFLOW-0.8/PODFLOW.exe','PODFLOW.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
+  return {project:'PODFLOW',desktop:available||null,notice:available?'已找到 PODFLOW 独立桌面版。打开「Agent 进度」查看任务和生产图片。':'PODFLOW 提供独立桌面版，当前副本需要先在 Windows 构建。',
     launch:'pwsh -NoProfile -File tools/open-studio.ps1 -Agents',guide:'docs/Agent接入.md',
     jobs,problems,images:[...new Set(jobs.flatMap(j=>j.images))]}
 }
@@ -83,7 +85,7 @@ function run(root,argv,output){
   if(action==='info')return info(root,argv.slice(1))
   if(action==='images')return gallery(root)
   validId(id)
-  const folder=filesAt(root,['.maxwell','jobs'])
+  const folder=filesAt(root,[store(root),'jobs'])
   const target=filesAt(folder,[id+'.json'])
   if(action==='show')return readTask(target)
   check(['start','claim','progress','block','resume','finish','fail'].includes(action),'请使用 info、images、show、start、claim、progress、block、resume、finish、fail')
@@ -97,7 +99,7 @@ function run(root,argv,output){
   }
   const scoped=opts.space||opts.spu||opts.ref
   if(scoped){
-    check(action==='start'&&/^(main|[0-9a-f-]{36})$/.test(opts.space)&&(!opts.ref||/^MX-\d+$/.test(opts.ref))&&(!opts.spu||/^MX-\d+-D\d+$/.test(opts.spu))&&(!opts.spu||!opts.ref||opts.spu.startsWith(opts.ref+'-')),'请用 start 指定正确的 --space 和 --ref 或 --spu。')
+    check(action==='start'&&/^(main|[0-9a-f-]{36})$/.test(opts.space)&&(!opts.ref||/^(?:MX|PODFLOW)-\d+$/.test(opts.ref))&&(!opts.spu||/^(?:MX|PODFLOW)-\d+-D\d+$/.test(opts.spu))&&(!opts.spu||!opts.ref||opts.spu.startsWith(opts.ref+'-')),'请用 start 指定正确的 --space 和 --ref 或 --spu。')
   }
   const agent=line(opts.agent,50,'--agent')
   fs.mkdirSync(folder,{recursive:true})
@@ -138,7 +140,7 @@ function run(root,argv,output){
     if(action==='resume')j.status='running'
     if(scoped)Object.assign(j,{space:opts.space,spu:opts.spu||'',context:opts.ref||opts.spu?.split('-').slice(0,2).join('-')||''})
     j.note=line(opts.note??({start:'开始执行',claim:'已认领',resume:'继续执行',finish:'已完成'})[action],500,'--note')
-    if(output)for(const k of ['stage','source','parent','result','prompt','mode','provider','sourceHash','attempt','associated']){
+    if(output)for(const k of ['stage','source','parent','result','prompt','mode','provider','sourceHash','attempt','associated','batch','variant','duplicate','model','speed']){
       if(typeof output[k]==='string')j[k]=output[k]
     }
     j.updated=now
@@ -148,18 +150,18 @@ function run(root,argv,output){
     fs.writeFileSync(tmp,out,{flag:'wx'})
     fs.renameSync(tmp,target)
     if(scoped){
-      const parts=['.maxwell','flows',j.space,j.spu||j.context||'inbox']
+      const parts=[store(root),'flows',j.space,j.spu||j.context||'inbox']
       fs.mkdirSync(filesAt(root,parts),{recursive:true})
       fs.writeFileSync(filesAt(root,[...parts,id+'.job']),'')
     }
-    return {id,status:j.status,done:j.done,total:j.total,note:j.note,images:j.images}
+    return {id,status:j.status,done:j.done,total:j.total,note:j.note,images:j.images,batch:j.batch,variant:j.variant,duplicate:j.duplicate}
   }finally{
     fs.closeSync(fd)
     try{fs.unlinkSync(tmp)}catch(e){if(e.code!=='ENOENT')throw e}
     fs.unlinkSync(lock)
   }
 }
-module.exports={run,verified,filesAt,validId,check}
+module.exports={store,run,verified,filesAt,validId,check}
 if(require.main===module){
   try{console.log(JSON.stringify(run(path.join(__dirname,'..'),process.argv.slice(2)),null,2))}
   catch(e){console.error(e.message);process.exitCode=1}

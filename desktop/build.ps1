@@ -1,4 +1,4 @@
-# Maxwell · packaged desktop / isolated verification
+# PODFLOW · Maxwell · MIT · packaged desktop / isolated verification
 param([switch]$PrivateImages,[switch]$CheckBuild,[switch]$Shortcut,[switch]$LiveText)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
@@ -6,7 +6,7 @@ Push-Location $root
 try{
   $ver='1.0.4402.50'
   $pkg="$root/.local/webview2-$ver"
-  $dst="$root/dist/Maxwell-0.7"
+  $dst="$root/dist/PODFLOW-0.8"
   $buildArgs=@("tools/build.cjs","--desktop")
   if($CheckBuild){
     $check="$root/.local/desktop-check-"+[guid]::NewGuid().ToString("N")
@@ -31,13 +31,17 @@ try{
   if($CheckBuild){
     $sandbox="$check/sandbox"
     New-Item -ItemType Directory -Path "$sandbox/tools" -Force|Out-Null
-    Copy-Item -LiteralPath "$root/tools/agent.cjs","$root/tools/runner.cjs","$root/tools/providers.cjs","$root/tools/reference.cjs","$root/tools/shopify.cjs" -Destination "$sandbox/tools/"
+    Copy-Item -LiteralPath "$root/tools/agent.cjs","$root/tools/runner.cjs","$root/tools/speed.cjs","$root/tools/providers.cjs","$root/tools/reference.cjs","$root/tools/shopify.cjs" -Destination "$sandbox/tools/"
     New-Item -ItemType Directory -Path "$sandbox/src" -Force|Out-Null
-    Copy-Item -LiteralPath "$root/src/dye.js","$root/src/market.js","$root/src/core.js","$root/src/personal.js","$root/src/catalog.js" -Destination "$sandbox/src/"
+    Copy-Item -LiteralPath "$root/src/batch.js","$root/src/dye.js","$root/src/market.js","$root/src/core.js","$root/src/personal.js","$root/src/catalog.js" -Destination "$sandbox/src/"
     if($LiveText){Set-Content -LiteralPath "$check/live-text.txt" -Value "one text probe"}
     if($PrivateImages){
+      if(!$LiveText -and (Test-Path -LiteralPath "$root/.local/collection08.json")){
+        Copy-Item -LiteralPath "$root/test/desktop-provider.cjs" -Destination "$sandbox/tools/providers.cjs" -Force
+        Set-Content -LiteralPath "$check/fixture-speed.txt" -Value 'Local fixtures only'
+      }
       New-Item -ItemType Directory -Path "$sandbox/06_CSV" -Force|Out-Null
-      Copy-Item -LiteralPath "$root/06_CSV/Maxwell-gallery.json" -Destination "$sandbox/06_CSV/"
+      Copy-Item -LiteralPath "$root/06_CSV/PODFLOW-gallery.json" -Destination "$sandbox/06_CSV/"
       Copy-Item -LiteralPath "$root/04_成图" -Destination $sandbox -Recurse
       Copy-Item -LiteralPath "$root/03_出图任务","$root/工具" -Destination $sandbox -Recurse
     }
@@ -49,7 +53,7 @@ try{
     Copy-Item -LiteralPath $dll -Destination $dst
   }
   foreach($notice in 'LICENSE','NOTICE'){Copy-Item -LiteralPath "$pkg/$notice.txt" -Destination "$dst/WebView2-$notice.txt"}
-  # Reuse the Studio wordmark's vector M for the desktop application icon.
+  # Reuse the Studio wordmark's vector P for the desktop application icon.
   Add-Type -AssemblyName System.Drawing
   $bitmap=[Drawing.Bitmap]::new(256,256)
   $g=[Drawing.Graphics]::FromImage($bitmap)
@@ -67,29 +71,29 @@ try{
     $g.FillPolygon($brush,[Drawing.Point[]]$points)
     $brush.Dispose()
   }
-  Write-LogoPolygon '#FFFFFF' (1,31,12,5,20,5,23,16,32,5,44,5,33,31,23,31,29,17,19,29,15,17,10,31)
-  Write-LogoPolygon '#B1CEFF' (12,5,19,29,23,16,20,5)
-  Write-LogoPolygon '#B1CEFF' (23,31,29,17,44,5)
+  Write-LogoPolygon '#FFFFFF' (4,0,32,0,41,9,41,19,32,28,15,28,15,38,4,38)
+  Write-LogoPolygon '#2858E7' (15,9,28,9,31,12,31,16,28,19,15,19)
+  Write-LogoPolygon '#B1CEFF' (20,32,33,32,27,38,20,38)
   $g.Dispose();$blue.Dispose();$shape.Dispose()
   $mem=[IO.MemoryStream]::new();$bitmap.Save($mem,[Drawing.Imaging.ImageFormat]::Png);$bitmap.Dispose()
   $icon="$root/.local/studio.ico"
   $bw=[IO.BinaryWriter]::new([IO.File]::Create($icon))
   $bw.Write([byte[]](0,0,1,0,1,0,0,0,0,0,1,0,32,0));$bw.Write([int]$mem.Length);$bw.Write([int]22);$bw.Write($mem.ToArray());$bw.Dispose();$mem.Dispose()
-  $exe="$dst/Maxwell POD Studio.exe"
+  $exe="$dst/PODFLOW.exe"
   $flags=@('/nologo','/target:winexe','/reference:System.Web.Extensions.dll','/platform:x64','/optimize+','/codepage:65001',"/win32icon:$icon","/out:$exe","/reference:$($dlls[0])","/reference:$($dlls[1])",'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll')
   if($CheckBuild){$flags+='/define:CHECK_BUILD'}
   $flags=$flags | ForEach-Object {$_[0]+$_.Substring(1).Replace('/','\')}
-  & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" @flags "$root\desktop\Studio.cs" "$root\desktop\MaxwellBridge.cs" "$root\desktop\MaxwellCheck.cs" "$root\desktop\MaxwellExecution.cs"
+  & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" @flags "$root\desktop\Studio.cs" "$root\desktop\PODFLOWBridge.cs" "$root\desktop\PODFLOWCheck.cs" "$root\desktop\PODFLOWExecution.cs"
   if($LASTEXITCODE){throw 'Desktop build failed.'}
   if($CheckBuild){
     $proc=Start-Process -FilePath $exe -WorkingDirectory $dst -WindowStyle Hidden -PassThru
     $limit=[datetime]::UtcNow.AddSeconds(30)
     while(!(Test-Path "$check/ready.txt") -and !$proc.HasExited -and [datetime]::UtcNow -lt $limit){Start-Sleep -Milliseconds 160}
-    function Assert-MaxwellWindow {
+    function Assert-PODFLOWWindow {
       if(Test-Path "$check/error.txt"){throw (Get-Content "$check/error.txt" -Raw)}
     }
-    Assert-MaxwellWindow
-    $task=(Get-ChildItem -LiteralPath "$sandbox/.maxwell/jobs" -Filter 'brief-*.json' -File | Select-Object -First 1).BaseName
+    Assert-PODFLOWWindow
+    $task=(Get-ChildItem -LiteralPath "$sandbox/.podflow/jobs" -Filter 'brief-*.json' -File | Select-Object -First 1).BaseName
     if(!$task){throw "Missing desktop request in $check"}
     node "$sandbox/tools/agent.cjs" claim $task --agent Codex --total 2 | Out-Null
     node "$sandbox/tools/agent.cjs" progress $task --agent Codex --done 1 --note 'QA only' | Out-Null
@@ -101,17 +105,17 @@ try{
       if($LASTEXITCODE){throw "Image replay failed"}
     }
     if(!$proc.WaitForExit($(if($LiveText){155000}else{45000}))){throw "Window check timed out in $check"}
-    Assert-MaxwellWindow
+    Assert-PODFLOWWindow
     if(!(Test-Path "$check/verify.txt")){throw "Desktop check failed in $check"}
     Get-Content "$check/verify.txt"
   }elseif($Shortcut){
-    $lnk=Join-Path ([Environment]::GetFolderPath('Desktop')) 'Maxwell POD Studio.lnk'
+    $lnk=Join-Path ([Environment]::GetFolderPath('Desktop')) 'PODFLOW.lnk'
     $shell=New-Object -ComObject WScript.Shell
     $link=$shell.CreateShortcut($lnk)
-    if((Test-Path $lnk) -and $link.TargetPath -notin @([IO.Path]::GetFullPath($exe),[IO.Path]::GetFullPath("$root/dist/Maxwell-0.6/Maxwell POD Studio.exe"),[IO.Path]::GetFullPath("$root/dist/Maxwell-0.5/Maxwell POD Studio.exe"),[IO.Path]::GetFullPath("$root/dist/desktop/maxwell POD Studio.exe"),[IO.Path]::GetFullPath("$root/dist/Maxwell/Maxwell POD Studio.exe"))){throw 'A different shortcut already uses this name.'}
+    if((Test-Path $lnk) -and $link.TargetPath -ne [IO.Path]::GetFullPath($exe)){throw 'A different shortcut already uses this name.'}
     $link.Arguments=""
     $link.TargetPath=[IO.Path]::GetFullPath($exe);$link.WorkingDirectory=[IO.Path]::GetFullPath($dst);$link.IconLocation=$link.TargetPath+',0'
-    $link.Description='Maxwell POD Studio';$link.Save()
+    $link.Description='PODFLOW';$link.Save()
     Write-Output $lnk
   }
 }finally{Pop-Location}

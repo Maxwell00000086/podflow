@@ -1,10 +1,10 @@
 {
-  "name": "maxwell-pod-studio",
+  "name": "podflow",
   "author": "Maxwell",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Independent, local-first POD workflow and Shopify CSV studio.",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "scripts": {
     "test": "node --test test/*.test.cjs",
     "build": "node tools/build.cjs",

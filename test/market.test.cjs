@@ -1,4 +1,4 @@
-// Maxwell · product references, field selection and desktop startup contract.
+// PODFLOW · Maxwell · MIT · product references, field selection and desktop startup contract.
 'use strict'
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs')
 const market=require('../src/market.js'),P=require('../src/core.js')
@@ -59,6 +59,6 @@ test('限制本地地址、认证网址、端口与非 HTTPS 跳转',()=>{
 })
 test('Windows 启动器与构建版本一致，AI 使用同一入口',()=>{
   const version=require('../package.json').version.split('.').slice(0,2).join('.')
-  for(const f of ['tools/setup.ps1','tools/first-run.ps1','tools/open-studio.ps1','desktop/build.ps1','tools/build.cjs','tools/agent.cjs'])assert.ok(fs.readFileSync(f,'utf8').includes('Maxwell-'+version),f)
+  for(const f of ['tools/setup.ps1','tools/first-run.ps1','tools/open-studio.ps1','desktop/build.ps1','tools/build.cjs','tools/agent.cjs'])assert.ok(fs.readFileSync(f,'utf8').includes('PODFLOW-'+version),f)
   for(const f of ['AGENTS.md','CLAUDE.md','GEMINI.md','.github/copilot-instructions.md','README.md'])assert.match(fs.readFileSync(f,'utf8'),/tools\/first-run\.ps1/)
 })

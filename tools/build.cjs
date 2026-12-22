@@ -1,4 +1,4 @@
-// Maxwell · POD Studio offline bundler
+// PODFLOW offline bundler
 // Package a completely offline file. Only --private includes the owner's local reference images.
 const fs = require('node:fs')
 const path = require('node:path')
@@ -38,17 +38,20 @@ if(personal&&fs.existsSync('.local/blank-records.json')){
 }
 if(personal&&fs.existsSync('03_出图任务')){
   const entries=fs.readdirSync('03_出图任务')
-  for(const r of refs)r.reserved=entries.map(x=>x.replace(/\.csv$/i,'')).filter(x=>x.startsWith(r.id+'-D')&&/^MX-\d+-D\d+$/.test(x))
+  for(const r of refs)r.reserved=entries.map(x=>x.replace(/\.csv$/i,'')).filter(x=>x.startsWith(r.id+'-D')&&/^(?:MX|PODFLOW)-\d+-D\d+$/.test(x))
 }
 const study=personal&&fs.existsSync('.local/collection07.json')?JSON.parse(read('.local/collection07.json')):null
-const src=read('index.html').replace('id="Maxwell-studies">null',()=> 'id="Maxwell-studies">'+JSON.stringify(study).replaceAll('<','\\u003c')).replace('<link rel="stylesheet" href="src/studio.css">',()=>'<style>'+read('src/studio.css')+'</style>')
+const pacific=personal&&fs.existsSync('.local/collection08.json')?JSON.parse(read('.local/collection08.json')):null
+const src=read('index.html')
+  .replace('id="PODFLOW-pacific">null',()=> 'id="PODFLOW-pacific">'+JSON.stringify(pacific).replaceAll('<','\\u003c'))
+  .replace('id="PODFLOW-studies">null',()=> 'id="PODFLOW-studies">'+JSON.stringify(study).replaceAll('<','\\u003c')).replace('<link rel="stylesheet" href="src/studio.css">',()=>'<style>'+read('src/studio.css')+'</style>')
   .replace('id="seed">[]',()=> 'id="seed">'+JSON.stringify(refs).replaceAll('<','\\u003c'))
   .replace(/<script src="(src\/[\w.]+)"><\/script>/g,(_,file)=>'<script>'+read(file).replaceAll('</script','<\\/script')+'</script>')
 if (src.includes('src="src/')||src.includes('href="src/')||personal&&!src.includes('data:image/jpeg;base64,')) throw Error('Check assets')
 const check=process.argv.indexOf('--check')
-const base=check<0?'dist/Maxwell-0.7':path.relative('.',process.argv[check+1]||'')
+const base=check<0?'dist/PODFLOW-0.8':path.relative('.',process.argv[check+1]||'')
 if(check>=0&&!/^[.]local[/\\]desktop-check-[a-f0-9]{32}$/.test(base))throw Error('Unexpected check directory')
-const dest=desktop?path.join(base,'app','index.html'):personal?'maxwell.html':'dist/maxwell.html'
+const dest=desktop?path.join(base,'app','index.html'):personal?'podflow.html':'dist/podflow.html'
 fs.mkdirSync(path.dirname(dest),{recursive:true})
 fs.writeFileSync(dest,src)
 console.log(dest,refs.length,'references · author Maxwell')

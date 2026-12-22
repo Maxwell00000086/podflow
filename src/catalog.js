@@ -1,4 +1,4 @@
-/* Maxwell · U.S. apparel ideas, edition 2026-12. Editorial presets, no sales rankings.
+/* PODFLOW · Maxwell · MIT · U.S. apparel ideas, edition 2026-12. Editorial presets, no sales rankings.
    @ group | print fields | recommended layout | ink
    Chinese | English | concept A | concept B | editable sample for three lines */
 (function(root){

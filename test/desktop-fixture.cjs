@@ -1,4 +1,4 @@
-// Maxwell · replay existing private fixtures only inside a throwaway native-check workspace.
+// PODFLOW · Maxwell · MIT · replay existing private fixtures only inside a throwaway native-check workspace.
 // This adapter never invokes a remote service or creates an image.
 'use strict'
 const {executeJob}=require('../tools/runner.cjs')
@@ -8,8 +8,8 @@ if(path.basename(root)!=='sandbox'||!/^desktop-check-[a-f0-9]{32}$/.test(path.ba
 const base=path.join(root,'04_成图','MX-009')
 const getFile=name=>path.join(base,'MX-009-'+name+'.png')
 const id='qa-return'
-const folder=path.join(root,'.maxwell','jobs')
-const index=path.join(root,'.maxwell','flows','main','MX-009')
+const folder=path.join(root,'.podflow','jobs')
+const index=path.join(root,'.podflow','flows','main','MX-009')
 fs.mkdirSync(index,{recursive:true})
 fs.writeFileSync(path.join(index,id+'.job'),'')
 const job={id,space:'main',context:'MX-009',schema:1,title:'QA local replay',status:'queued',total:1,done:0,images:[],history:[],brief:'Fixture replay only'}

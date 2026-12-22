@@ -1,4 +1,4 @@
-/* Maxwell · product references and field provenance. No network or model access. */
+/* PODFLOW · Maxwell · MIT · product references and field provenance. No network or model access. */
 (function(root){
 'use strict'
 const {parse}=typeof module==='undefined'?root.US:require('./personal.js')
@@ -118,5 +118,5 @@ function suggestions(p,job){
 }
 const api={fromCsv,fields,labels,record,prepare,adopt,setMode,readResult,suggestions,clean}
 if(typeof module!=='undefined')module.exports=api
-else root.MaxwellMarket=api
+else root.PODFLOWMarket=api
 })(globalThis)

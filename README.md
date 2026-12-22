@@ -1,14 +1,20 @@
-# Maxwell POD Studio
+# PODFLOW
+
+作者 **Maxwell** · 0.8.0 · [MIT License](LICENSE)
+
+**生成图片数量**　在「主题设计」或桌面 Agent 商品图窗口选 1、2、4、8 或自定义 1 到 100 张。每个设计复用同一白模，每张使用不同的构图要求。执行前核对数量和额度。[批量出图与去重](docs/数量与去重.md)
+
+**系列生产**　在桌面 Codex 制图面板选择「加速制图」，弹窗确认后对本批生效，额外消耗额度。模型和档位取决于当前账号。首张完成后可看用时预估，在「Agent 进度 → 本批分款」中勾选核对通过的图，批量建立独立 SPU。
 
 **用 AI 打开克隆仓库**　支持项目指令、可执行本地命令的 Agent 首次接手后会帮你启动独立工作台。仅克隆文件不会自动执行。没有 Agent 时可双击 Setup.cmd 进入安装向导。[新电脑安装与迁移](docs/新电脑安装.md) · [Agent 操作与故障处理](docs/Agent接入.md)
 
-**0.7 工作流**　[整衣满版、分袖检查、双格式图片和 Shopify 上架](docs/满版与上架.md)。在 C 选择整衣构图、风格参考和本款否定词。在 D 对照白模核验成图。E 可先下载 WebP 和 PNG，上传一套后再匹配链接。Agent 进度按工作区和当前商品或素材读取。
+**0.8 工作流**　[整衣满版、分袖检查、双格式图片和 Shopify 上架](docs/满版与上架.md)。在 C 选择整衣构图、风格参考和本款否定词。在 D 对照白模核验成图。E 可先下载 WebP 和 PNG，上传一套后再匹配链接。Agent 进度按工作区和当前商品或素材读取。
 
-**桌面执行**　打开 Maxwell POD Studio → Agent 进度 → 新建任务。填写要求，选择是否附图，直接点 Codex 执行。可在回复上继续修改或使用方案制作一张商品图。已有白模可以复用。采用成图后进入商品与规格，配置 SKU，导出 Shopify 草稿表或上架表。每次出图单独点击。Claude Code 可选，限无附件文字。
+**桌面执行**　打开 PODFLOW → Agent 进度 → 新建任务。填写要求，选择是否附图，直接点 Codex 执行。可在回复上继续修改或用方案批量制作商品图。已有白模可以复用。采用成图后进入商品与规格，配置 SKU，导出 Shopify 草稿表或上架表。确认一次后按所选数量顺序出图，失败或停止时取消后续张数。Claude Code 可选，限无附件文字。
 
-**给接手的 Agent**　请读 [AGENTS.md](AGENTS.md) 与 [任务协议](docs/Agent接入.md)。首次在可信的 Windows x64 仓库中接手任务时，先告诉用户「Maxwell POD Studio 有独立桌面窗口，Agent 进度里可查看任务和生产图片」，随即在仓库根目录执行 `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tools/first-run.ps1`。自动检查、构建并启动，已有当前版本窗口则沿用。确认命令结果后用 `node tools/agent.cjs info` 核对当前仓库。只在首次执行一次，用户要求只读、不启动或环境没有交互桌面时跳过。缺少基础组件时脚本会打开 Setup.cmd 提示安装。此时只报告缺项及向导状态，避免重复启动。启动不代表授权登录、运行模型、上传或发布。
+**给接手的 Agent**　请读 [AGENTS.md](AGENTS.md) 与 [任务协议](docs/Agent接入.md)。首次在可信的 Windows x64 仓库中接手任务时，先告诉用户「PODFLOW 有独立桌面窗口，Agent 进度里可查看任务和生产图片」，随即在仓库根目录执行 `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tools/first-run.ps1`。自动检查、构建并启动，已有当前版本窗口则沿用。确认命令结果后用 `node tools/agent.cjs info` 核对当前仓库。只在首次执行一次，用户要求只读、不启动或环境没有交互桌面时跳过。缺少基础组件时脚本会打开 Setup.cmd 提示安装。此时只报告缺项及向导状态，避免重复启动。启动不代表授权登录、运行模型、上传或发布。
 
-作者 **Maxwell**　·　0.7.0　·　独立 POD 服装工作台原型
+私人版在 A「素材库」点「海岸短袖实测」，会打开独立样例工作区。样例包含一件新 V 领短袖、已确认白模、两种满版图和 6 个 SKU，店铺链接与价格留空。
 
 [从版型到商品的完整工作流](docs/POD工作流.md)　/　[导出与验收](docs/导出与验收.md)
 
@@ -26,7 +32,7 @@
 
 ## Windows 桌面版
 
-双击桌面快捷方式 **Maxwell POD Studio**，或把 Windows 便携包完整解压，运行 **Maxwell POD Studio.exe**。保留旁边的 app 目录与 WebView2 文件。当前适配 Windows x64，使用本机 Microsoft Edge WebView2 运行时，不需要先打开浏览器或启动服务。
+双击桌面快捷方式 **PODFLOW**，或把 Windows 便携包完整解压，运行 **PODFLOW.exe**。保留旁边的 app 目录与 WebView2 文件。当前适配 Windows x64，使用本机 Microsoft Edge WebView2 运行时，不需要先打开浏览器或启动服务。
 
 含样本的私人版首次启动显示 MX-009 原图、保色底图和纯白白模。使用倍率滑块并在图上移动鼠标，可以同步对比细节。关闭后再次查看，请选中 MX-009 后点“原图与底图对比”。两版都是候选，需要核对后手动确认。
 
@@ -35,7 +41,7 @@
 
 ## 浏览器版
 
-- 私人工作版双击 **maxwell.html**，15 张参考图内嵌其中，按提交顺序编号。右上角“工作流”可以随时查看工作流程。首次建议查看 MX-009。
+- 私人工作版双击 **podflow.html**，15 张参考图内嵌其中，按提交顺序编号。右上角“工作流”可以随时查看工作流程。首次建议查看 MX-009。
 - 纯源码版双击 **index.html**，保持 src 文件夹相对位置不变。初次运行素材库为空，可批量导入自己的图片。使用现代桌面版 Chrome 或 Edge。
 - 浏览器版只做离线编排与导出。浏览器本地存储与文件位置和浏览器有关，切换或移动前请点右上角本地状态，下载 JSON 完整备份。恢复会替换当前工作区。不要在多个标签同时修改同一份工作区。
 - HTML 是程序和初始素材。操作结果保存在浏览器，直接复制 HTML 不会带走后续修改。创建商品、保存记录后等待“已存本机”。未提交的表单、筛选条件和临时选择不属于备份。
@@ -51,6 +57,6 @@
 ## 工程与边界
 
 - 原生 HTML、CSS、JavaScript、IndexedDB。核心数据映射在 src/core.js，本地 ZIP 在 src/archive.js，界面在 src/studio.js。无第三方运行依赖。
-- 开发与桌面执行需 Node.js 22 或以上。npm test 跑逻辑测试，npm run build 构建无素材的 dist/maxwell.html，npm run build:private 将 .local/originals 下的 01.jpg 到 15.jpg 与 tools/notes.cjs 的对应说明封装为根目录 maxwell.html。后者仅适合这组按顺序配对的样本。其他图片可直接在素材库导入。
+- 开发与桌面执行需 Node.js 22 或以上。npm test 跑逻辑测试，npm run build 构建无素材的 dist/podflow.html，npm run build:private 将 .local/originals 下的 01.jpg 到 15.jpg 与 tools/notes.cjs 的对应说明封装为根目录 podflow.html。后者仅适合这组按顺序配对的样本。其他图片可直接在素材库导入。
 - 桌面版由本地 Agent CLI 执行，也可选择手工任务包。可委托 Agent 生成整衣效果，也可本地平面套版。可选 Shopify Files 只读查询，不提供自动上传、店铺写入或工厂下单。导出针对新商品，未在真实店铺导入验收。
-- 不依赖其他项目、全局技能或外部素材库。源码不含本批原图。私人版、备份、任务包和交付包可能包含用户素材，仅在确认用途与权限后流转。作者标注适用于本项目，第三方素材及标识不因打包而获得授权。未指定开源许可。
+- 不依赖其他项目、全局技能或外部素材库。源码不含本批原图。私人版、备份、任务包和交付包可能包含用户素材，仅在确认用途与权限后流转。作者标注适用于本项目，第三方素材及标识不因打包而获得授权。代码采用 [MIT 许可](LICENSE)，作者 Maxwell。

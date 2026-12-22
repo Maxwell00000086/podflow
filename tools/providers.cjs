@@ -1,4 +1,4 @@
-// Maxwell · a fixed set of local executables. No command templates from the UI.
+// PODFLOW · Maxwell · MIT · a fixed set of local executables. No command templates from the UI.
 'use strict'
 const cp=require('node:child_process'),fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 const root=path.resolve(__dirname,'..')
@@ -78,12 +78,23 @@ function detect(){
   const agents=['codex','claude'].map(probeOne)
   return {node:process.versions.node,powershell:!!find('pwsh'),agents}
 }
-function command(id,kind,files){
+async function fastest(){
+  return require('./speed.cjs').catalogue(find('codex'))
+}
+async function environment(){
+  const report=detect()
+  const codex=report.agents.find(a=>a.id==='codex')
+  report.acceleration=codex?.images&&codex?.ready?await fastest():null
+  return report
+}
+function command(id,kind,files,profile=null){
+  if(profile&&(id!=='codex'||kind==='plan'))throw Error('仅 Codex 制图任务支持速度选项。')
   if(id==='claude'&&kind==='plan'&&!files.length)return ['-p','--verbose','--output-format','stream-json','--no-session-persistence','--tools','','--disallowedTools','mcp__*']
   if(id!=='codex')throw Error('此执行者只支持无附件文字任务')
   const args=['exec','--json','--ephemeral','--skip-git-repo-check','--color','never','--sandbox','read-only',
     '--ignore-user-config','--no-subagents','--disable','apps','--disable','shell_tool','--disable','hooks']
   if(kind==='plan')args.push('--disable','image_generation')
+  if(profile)args.push(...require('./speed.cjs').argumentsFor(profile))
   for(const f of [...files].reverse())args.splice(1,0,'-i',f)
   args.push('-')
   return args
@@ -100,11 +111,11 @@ function event(line){
   if(x.type==='result'&&!x.is_error&&typeof x.result==='string')return {complete:true,result:x.result}
   if(x.type==='turn.failed'||x.type==='result'&&x.is_error)return {failed:true}
 }
-function execute({provider,kind,files,input,cwd,onEvent,stopped,timeout}){
+function execute({provider,kind,files,input,cwd,onEvent,stopped,timeout,profile}){
   const bin=find(provider)
   if(!bin)throw Error('未找到可执行的 Agent')
   return new Promise((resolve,reject)=>{
-    const task=cp.spawn(bin.exe,[...bin.args,...command(provider,kind,files)],{cwd,windowsHide:true,stdio:['pipe','pipe','pipe']})
+    const task=cp.spawn(bin.exe,[...bin.args,...command(provider,kind,files,profile)],{cwd,windowsHide:true,stdio:['pipe','pipe','pipe']})
     let buffer='',why='',result='',thread='',complete=false,failed=false,diagnostic=''
     const stop=msg=>{
       if(why)return
@@ -147,7 +158,7 @@ function execute({provider,kind,files,input,cwd,onEvent,stopped,timeout}){
     task.stdin.end(input,'utf8')
   })
 }
-module.exports={find,detect,probeOne,event,command,execute,capture}
+module.exports={find,detect,fastest,environment,probeOne,event,command,execute,capture}
 if(require.main===module){
   if(process.argv[2]==='login'){
     const bin=find('codex')

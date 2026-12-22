@@ -1,8 +1,8 @@
-/* Maxwell · reusable designs and order-scoped personalization */
+/* PODFLOW · Maxwell · MIT · reusable designs and order-scoped personalization */
 (function(root){
 'use strict'
 const catalog=typeof module==='undefined'?root.US_CATALOG:require('./catalog.js')
-const dye=typeof module==='undefined'?root.MaxwellDye:require('./dye.js')
+const dye=typeof module==='undefined'?root.PODFLOWDye:require('./dye.js')
 const layouts=['校队弧字','斜体竞速','复古徽章','怀旧衬线','极简大字']
 const palettes=[
  ['球场红蓝','#112d57','#ce2d39'],['松绿金黄','#194a40','#dc9c35'],

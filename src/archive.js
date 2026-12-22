@@ -1,4 +1,4 @@
-/* Maxwell · local ZIP/STORE writer. No file ever leaves the browser. */
+/* PODFLOW · Maxwell · MIT · local ZIP/STORE writer. No file ever leaves the browser. */
 (function(root){
 'use strict'
 const encoder=new TextEncoder()

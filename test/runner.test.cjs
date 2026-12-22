@@ -1,4 +1,4 @@
-// Maxwell · protocol tests. No account, image creation or network calls.
+// PODFLOW · Maxwell · MIT · protocol tests. No account, image creation or network calls.
 'use strict'
 const test=require('node:test')
 const assert=require('node:assert/strict')
@@ -7,9 +7,9 @@ const {run}=require('../tools/agent.cjs')
 const {command,event}=require('../tools/providers.cjs')
 const {executeJob,generatedFile}=require('../tools/runner.cjs')
 function init(t){
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'Maxwell 测试 '))
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'PODFLOW 测试 '))
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
-  const folder=path.join(root,'.maxwell','jobs')
+  const folder=path.join(root,'.podflow','jobs')
   fs.mkdirSync(folder,{recursive:true})
   const id='check',brief='只做一步 "Hello" & | <img>'
   const j={schema:1,id,title:'Example',brief,status:'queued',agent:'',done:0,total:1,history:[],images:[]}

@@ -1,4 +1,4 @@
-# Maxwell POD Studio · 从版型到商品
+# PODFLOW · 从版型到商品
 
 **作者 Maxwell　/　工作流草案 0.1　/　首个平台 Shopify**
 

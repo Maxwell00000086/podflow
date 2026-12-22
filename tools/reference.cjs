@@ -1,4 +1,4 @@
-// Maxwell · bounded, unauthenticated HTTPS reads. Never render or execute the page.
+// PODFLOW · Maxwell · MIT · bounded, unauthenticated HTTPS reads. Never render or execute the page.
 'use strict'
 const https=require('node:https'),dns=require('node:dns').promises,net=require('node:net')
 const {clean,record}=require('../src/market.js')
@@ -27,7 +27,7 @@ async function read(url,image=false,proxy=false,redirect=0,deadline=Date.now()+1
   check(addresses.length&&(mapped&&proxy===true||addresses.every(a=>public4(a.address))))
   const result=await new Promise((resolve,reject)=>{
     const req=https.get(u,{agent:false,signal,family:4,lookup:(_host,_opts,cb)=>cb(null,addresses[0].address,4),
-      headers:{'User-Agent':'Maxwell-POD-Studio/0.6','Accept':image?'image/jpeg,image/png,image/webp':'text/html,application/ld+json,application/json','Accept-Encoding':'identity'}},res=>{
+      headers:{'User-Agent':'PODFLOW-POD-Studio/0.6','Accept':image?'image/jpeg,image/png,image/webp':'text/html,application/ld+json,application/json','Accept-Encoding':'identity'}},res=>{
       const type=(res.headers['content-type']||'').split(';')[0].trim().toLowerCase()
       if([301,302,303,307,308].includes(res.statusCode)&&res.headers.location){
         resolve({next:res.headers.location});res.destroy();return

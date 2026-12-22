@@ -1,4 +1,4 @@
-# Maxwell POD Studio
+# PODFLOW
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 Add-Type -AssemblyName System.Drawing
@@ -26,7 +26,7 @@ $rows=@(foreach($f in Get-ChildItem -LiteralPath "$root/04_成图" -Recurse -Fil
 })
 if(!$rows.Count -or $tasks.Count){throw "成图或任务缺失 $($tasks.Keys)"}
 if(!(Test-Path "$root/06_CSV")){New-Item -ItemType Directory -Path "$root/06_CSV"|Out-Null}
-# Maxwell · keep private prompts and references out of the desktop feed.
+# PODFLOW · keep private prompts and references out of the desktop feed.
 $gallery=[ordered]@{
  schema=1
  images=@(foreach($r in $rows){
@@ -43,7 +43,7 @@ try{
  $rows | Export-Csv -LiteralPath "$dir/$token.csv.tmp" -Encoding utf8BOM
  $gallery | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$dir/$token.json.tmp" -Encoding utf8NoBOM
  [IO.File]::Move("$dir/$token.csv.tmp","$dir/图片清单.csv",$true)
- [IO.File]::Move("$dir/$token.json.tmp","$dir/Maxwell-gallery.json",$true)
+ [IO.File]::Move("$dir/$token.json.tmp","$dir/PODFLOW-gallery.json",$true)
 }finally{
  foreach($suffix in 'csv','json'){
   $temp="$dir/$token.$suffix.tmp"

@@ -1,11 +1,11 @@
-// Maxwell · one local Node entry point. User text and images go over stdin, never the command line.
+// PODFLOW · Maxwell · MIT · one local Node entry point. User text and images go over stdin, never the command line.
 using System;
 using System.IO;
 using System.Text;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
-sealed partial class MaxwellBridge {
+sealed partial class PODFLOWBridge {
   readonly JavaScriptSerializer wire=new JavaScriptSerializer{MaxJsonLength=72*1024*1024,RecursionLimit=6};
   bool detecting,starting;
   string Node(){

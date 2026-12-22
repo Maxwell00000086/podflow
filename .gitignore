@@ -5,10 +5,13 @@ node_modules/
 *.local.*
 *.zip
 .env*
-maxwell.html
+podflow.html
 03_出图任务/
 04_成图/
 06_CSV/
 
-# Maxwell · local Agent requests, reports and lock files
+# PODFLOW · local Agent requests, reports and lock files
+.podflow/
+
 .maxwell/
+maxwell.html
