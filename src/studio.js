@@ -196,8 +196,8 @@ function blank(){
     ${POD.low(r)?'<p class="Maxwell-alert">短边小于 600 px，仅建议试构图。</p>':''}
     <details><summary>查看底图提示词</summary><pre>${esc(POD.blankPrompt(r))}</pre></details>
     ${US.cached(r)?'<p class="Maxwell-tip">已有 '+US.cached(r).id+'，可直接在主题库选择并复用。无需再次制作。</p>':''}
-    <div class="Maxwell-row">${btn('blankPack','下载 AI 任务包','down','Maxwell-primary') }${btn('copyBlank','复制提示词','copy')}</div>
-    <p>解压后将原图与提示词交给所选图像 AI。本页不联网。</p><hr>
+    <div class="Maxwell-row">${btn('blankPack','下载 AI 任务包','down','Maxwell-primary') }${MaxwellRuns.enabled()?'<button type="button" class="Maxwell-btn" data-run="base">用 Codex 做底图</button>':btn('copyBlank','复制提示词','copy')}</div>
+    <p>可下载任务包离线交接。桌面版可直接交给已登录的 Codex。</p><hr>
     <div class="Maxwell-between"><h2>回传与审核</h2>${btn('addBlank','回传底图','up','Maxwell-mini')}</div>
     ${r.blanks.length?r.blanks.slice().reverse().map(x=>`<div class="Maxwell-line">${pic(x.file)}<div><b>${x.id} · ${esc(x.mode)}</b><p>${size(x.file)} · ${x.ok?'已确认':'待核对'}</p></div>${act('viewBlank','查看版本','zoom','data-id="'+x.id+'"')}</div>`).join(''):'<p>查看回传图时，请核对缝线、领口、褶皱和旧图案残留。</p>'}
     ${b&&!b.ok?btn('viewBlank','核对最新底图','check','Maxwell-primary','data-id="'+b.id+'"'):''}
@@ -488,18 +488,19 @@ async function intake(isBase,existing){
 function guide(){
   const lines=[
     ['导入素材','按原图分配素材编号。选择视图并检查要保留、去除和可换色的部分。蓝框只标出复查位置。'],
-    ['锁定干净底图','按保色或中性白坯下载任务包，交给你选择的图像 AI。回传后与原图对照，通过的版本可复用。'],
+    ['锁定干净底图','选择已有底图，或在桌面交给 Codex 处理原图。核对原图和候选图后再采用。'],
     ['创建主题与 SPU','美国主题库支持按订单换字，共用商品和底图。用无字母稿本地排版，或导出整图 AI 任务。也可切至自由创作。'],
     ['关联图像与 SKU','填写颜色和尺码，取消不可售组合。每种颜色回传选用主图，其他视图共用 SPU。生产图稿另存。'],
-    ['批量导出','打包本地成图，托管后填入 HTTPS 直链，再导出一份 Shopify 草稿 CSV。导入预览通过后仍需单独核对工厂模板及履约。']
+    ['批量导出','打包本地成图，托管后填入 HTTPS 直链，再导出一份 Shopify 草稿 CSV。导入预览通过后仍需单独核对工厂模板及履约。'],
+    ['Agent 进度','先运行文字方案，再按需制作一张图。审核后可转入商品与规格，每一步由你决定。']
   ]
-  pop('Maxwell  /  POD 工作流',lines.map(([t,d],i)=>`<button class="Maxwell-guide" data-go="${i+1}"><b>0${i+1}</b><div><h3>${t}</h3><p>${d}</p></div>${ic('right')}</button>`).join('')+'<p>作者 Maxwell · v0.3 · 工作台离线运行，未接入图像服务和店铺。点击任意步骤可前往对应页面。</p>')
+  pop('Maxwell  /  POD 工作流',lines.map(([t,d],i)=>`<button class="Maxwell-guide" data-go="${i+1}"><b>0${i+1}</b><div><h3>${t}</h3><p>${d}</p></div>${ic('right')}</button>`).join('')+'<p>作者 Maxwell · v0.5 · 本地操作离线可用。点击执行会把本次要求和所选素材发送给选定服务。点击任意步骤可前往对应页面。</p>')
 }
 function backup(){
   pop('本地工作区',`<p>${inMemory?'目前只有内存临时副本，请下载备份。':'数据保存在当前浏览器的本地存储。移动文件、清除缓存或更换浏览器前，请导出备份。'}</p>
     <p>${db.refs.length} 份素材 · ${db.products.length} 个商品。备份内含原始图像，请妥善保管。</p>
     <div class="Maxwell-row">${btn('backupFile','下载完整备份','down','Maxwell-primary')}${btn('restore','从备份恢复','up')}</div>
-    <hr>${btn('referenceCsv','下载素材清单 CSV','down')}<p>Maxwell POD Studio · 本地版 0.4</p>`)
+    <hr>${btn('referenceCsv','下载素材清单 CSV','down')}<p>Maxwell POD Studio · 本地版 0.5</p>`)
 }
 function validate(data){
   function assert(ok){if(!ok)throw Error('备份格式或关联不正确，未覆盖工作区。')}

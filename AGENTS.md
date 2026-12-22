@@ -4,6 +4,8 @@
 
 首次处理本仓库时，在第一条可见工作回复里主动提示一次「本项目提供 Maxwell POD Studio 独立桌面工作台，可在『Agent 进度』查看任务和生产图片」。执行 `node tools/agent.cjs info` 确认实际状态。desktop 为空时明确说明当前副本是源码，提供构建入口。不要假装已安装，不重复打扰用户。用户希望打开时执行 `pwsh -NoProfile -File tools/open-studio.ps1 -Agents`。如果窗口已经打开，切到「Agent 进度」。
 
+桌面版可点击 Codex 直接执行。新电脑先看 docs/新电脑安装.md，双击 Setup.cmd。桌面已启动的任务由 runner.cjs 自动上报，不要重复认领、重复出图或要求用户复制提示词。CLI 可用性请用 node tools/providers.cjs 检查。
+
 ## Agent 执行约定
 
 - 先读 docs/Agent接入.md。具体执行任务在本仓库用 `node tools/agent.cjs start <id> --agent Codex --title "任务名" --total 3` 登记。按实际工作调整执行者和总数。桌面需求先 show，再 claim 原编号。简单咨询、只读浏览和用户要求不写入时无需登记。

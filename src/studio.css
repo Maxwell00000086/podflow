@@ -413,3 +413,24 @@ nav .Maxwell-live:before{position:absolute;right:0;top:calc(50% - 17px)}
  .Maxwell-shot strong{font-size:13px}
  .Maxwell-albumhead button{padding:7px}
 }
+/* Maxwell · local provider status and review controls */
+.Maxwell-runtime,.Maxwell-runtime>div,.Maxwell-conn{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.Maxwell-runtime{justify-content:space-between;background:white;border:1px solid var(--Maxwell-line);border-radius:12px;padding:15px 20px;margin-bottom:18px}
+.Maxwell-runtime>div{gap:12px 28px}
+.Maxwell-conn,.Maxwell-runtime button{font-size:13px;color:var(--Maxwell-muted);gap:8px}
+.Maxwell-conn i{width:8px;height:8px;border-radius:50%;background:#bdc6d4}
+.Maxwell-conn[data-ready=true] i{background:var(--Maxwell-green)}
+.Maxwell-conn b{color:var(--Maxwell-ink)}
+.Maxwell-runtime button{color:var(--Maxwell-blue)}
+.Maxwell-result{padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid var(--Maxwell-line);overflow-wrap:anywhere}
+.Maxwell-result p,.Maxwell-result details{margin:9px 0}
+.Maxwell-result summary{cursor:pointer;color:var(--Maxwell-blue);font-size:13px}
+.Maxwell-result pre{padding:16px 18px;margin:12px 0;border-radius:8px;max-height:36vh;overflow:auto;line-height:1.8;font-size:14px;background:var(--Maxwell-bg)}
+.Maxwell-result .Maxwell-row{margin-top:14px}
+.Maxwell-result code{white-space:nowrap;font:12px var(--Maxwell-data)}
+#Maxwell-submit{flex:1;justify-content:end}
+.Maxwell-previewInput{width:54px;height:68px;object-fit:contain;border-radius:6px;background:var(--Maxwell-bg)}
+#Maxwell-inputpeek .Maxwell-check{margin-top:10px;color:var(--Maxwell-warn)}
+#Maxwell-runform .Maxwell-pair{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+#Maxwell-runform .Maxwell-field{min-width:0}
+@media(max-width:590px){#Maxwell-runform .Maxwell-pair{grid-template-columns:1fr}#Maxwell-submit{flex-basis:100%;justify-content:start}}

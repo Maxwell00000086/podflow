@@ -19,6 +19,9 @@ static class MaxwellCheck {
       await Wait(core,"document.querySelectorAll('dialog[open] .Maxwell-pan img').length===3");
       await core.ExecuteScriptAsync("document.querySelector('dialog').close();document.querySelector('nav button[data-go=\"3\"]').click()");
       await Wait(core,"document.querySelectorAll('#catlist .Maxwell-topic').length===72&&document.getElementById('proof').width===1086");
+      await core.ExecuteScriptAsync("document.querySelector('[data-action=\"viewBlank\"]').click()");
+      await Wait(core,"document.querySelector('dialog [data-action=\"approveBlank\"]')");
+      await core.ExecuteScriptAsync("document.querySelector('dialog [data-action=\"approveBlank\"]').click()");
     }
     await core.ExecuteScriptAsync("document.querySelector('nav button[data-go=\"6\"]').click()");
     await Wait(core,"document.querySelector('.Maxwell-origin')?.innerText.includes('sandbox')");
@@ -28,12 +31,33 @@ static class MaxwellCheck {
       await Wait(core,"document.querySelector('.Maxwell-detail img')?.naturalWidth>0");
       await core.ExecuteScriptAsync("document.querySelector('dialog').close()");
     }
-    await core.ExecuteScriptAsync("document.querySelector('[data-mx=\"new\"]').click();var form=document.querySelector('#Maxwell-request');form.elements.title.value='Desktop handoff';form.elements.brief.value='Test progress only';form.requestSubmit()");
+    await core.ExecuteScriptAsync("document.querySelector('[data-mx=\"new\"]').click();var form=document.querySelector('#Maxwell-runform');form.elements.title.value='Desktop handoff';form.elements.brief.value='Test progress only';form.querySelector('[data-run=\"queue\"]').click()");
     await Wait(core,"document.querySelector('.Maxwell-events code')?.textContent.startsWith('brief-')");
     File.WriteAllText(Path.Combine(home,"ready.txt"),"ready");
     await Wait(core,"document.querySelector('.Maxwell-task progress')?.value===1&&document.querySelector('.Maxwell-task progress')?.max===2");
     await Wait(core,"document.querySelector('.Maxwell-state')?.dataset.status==='done'");
     if(seeded)await Wait(core,"document.querySelectorAll('.Maxwell-shot img').length===1 && document.querySelector('.Maxwell-shot img').naturalWidth===1086");
+    await Wait(core,"document.querySelectorAll('.Maxwell-conn').length===2");
+    if(seeded){
+      await Wait(core,"document.querySelector('[data-key=\"qa-return\"]')");
+      await core.ExecuteScriptAsync("document.querySelector('[data-key=\"qa-return\"]').click();document.querySelector('[data-run=\"approve\"]').click()");
+      await Wait(core,"document.getElementById('Maxwell-approve')");
+      await core.ExecuteScriptAsync("document.getElementById('Maxwell-approve').click()");
+      await Wait(core,"document.querySelector('#productform')&&document.querySelector('.Maxwell-media img')?.naturalWidth>0");
+      await core.ExecuteScriptAsync("document.querySelector('nav button[data-go=\"6\"]').click()");
+    }
+    if(File.Exists(Path.Combine(home,"live-text.txt"))){
+      await core.ExecuteScriptAsync("document.querySelector('[data-mx=\"new\"]').click();var f=document.querySelector('#Maxwell-runform');f.elements.title.value='Connection test';f.elements.brief.value='Reply exactly MAXWELL_OK. Do not use any tool.';f.querySelector('[data-run=\"codex\"]').click()");
+      for(int i=0;i<260;i++){
+        await Task.Delay(500);
+        if(await core.ExecuteScriptAsync("Boolean(document.querySelector('.Maxwell-result pre')?.innerText.includes('MAXWELL_OK')&&document.querySelector('[data-run=\"next\"]'))")=="true")break;
+        if(await core.ExecuteScriptAsync("Boolean(document.querySelector('.Maxwell-result [data-run=\"retry\"]'))")=="true")throw new Exception("CLI failed");
+      }
+      await Wait(core,"document.querySelector('.Maxwell-result pre')?.innerText.includes('MAXWELL_OK')");
+      await core.ExecuteScriptAsync("document.querySelector('[data-run=\"next\"]').click()");
+      await Wait(core,"document.querySelector('#Maxwell-runform [name=brief]')?.value.includes('MAXWELL_OK')&&document.querySelector('#Maxwell-runform [name=stage]')?.value==='design'");
+      File.WriteAllText(Path.Combine(home,"live-passed.txt"),"OK");
+    }
     File.WriteAllText(Path.Combine(home,"verify.txt"),"Maxwell · task -> claim -> progress -> done · OK");
   }
 }

@@ -9,7 +9,7 @@ const MaxwellFeed=(()=>{
   const media=i=>'https://media.maxwell.invalid/Maxwell-media/'+i.sha
   const photo=(i,lazy=true)=>`<img ${lazy?'loading="lazy"':''} src="${media(i)}" alt="${esc(i.role)} · ${esc(i.id)}">`
   let jobs=[],images=[],issues=[],root='',selectedId='',mode='all',received=0,problem='',lastHeartbeat=0
-  let queued='',waiting=false
+  let queued=''
   const active=()=>jobs.find(j=>j.id===selectedId)||jobs[0]
   function request(op='poll',extra={}){
     if(native)native.postMessage({op,...extra})
@@ -27,13 +27,13 @@ const MaxwellFeed=(()=>{
       <span class="Maxwell-between"><time>${date(j.updated)}</time><span>${j.images.length} 张</span></span></button>`
   }
   function timeline(j){
-    if(!j)return `<p class="Maxwell-place">先在这里写下需求，或让 Agent 在仓库中开始任务。</p>`
+    if(!j)return `<p class="Maxwell-place">点「新建任务」，直接运行或先保存文字。</p>`
     const history=[...j.history].reverse()
     const stale=j.status==='running'&&Date.now()-Date.parse(j.updated)>15*60*1000
     return `<section class="Maxwell-events">
-      <div class="Maxwell-between"><h3>任务记录</h3><button data-mx="copy">${ic('copy',14)} ${j.status==='queued'?'复制交接语':'复制编号'}</button></div>
+      <div class="Maxwell-between"><h3>任务记录</h3><button data-mx="copy">${ic('copy',14)} 复制编号</button></div>
       <code>${esc(j.id)}</code>
-      ${j.status==='queued'?'<p>把交接语发给已打开本仓库的 Agent，它认领后会在这里更新。</p>':''}
+      ${j.status==='queued'?'<p>选中任务后，可直接选择 Agent 执行。</p>':''}
       ${j.brief&&j.status!=='queued'?`<details><summary>最初的需求</summary><p>${esc(j.brief)}</p></details>`:''}
       ${stale?'<p>超过 15 分钟未收到进展，任务状态以执行者回报为准。</p>':''}
       <ol>${history.map(h=>`<li><time>${date(h.at)} · ${esc(labels[h.status]||'更新')}</time><div>${esc(h.note)}</div></li>`).join('')}</ol>
@@ -57,16 +57,16 @@ const MaxwellFeed=(()=>{
   }
   function page(){
     const heading=head('Agent 进度',native?'查看本地任务与生产图片，进度由 Codex 或其他 Agent 回报。':'独立桌面版可追踪 Agent 任务。',native?
-      `<span id="Maxwell-sync"></span><button data-mx="refresh" class="Maxwell-btn">${ic('refresh',16)}刷新</button><button data-mx="new" class="Maxwell-btn Maxwell-primary">${ic('plus',17)}写需求</button>`:'')
+      `<span id="Maxwell-sync"></span><button data-mx="refresh" class="Maxwell-btn">${ic('refresh',16)}刷新</button><button data-mx="new" class="Maxwell-btn Maxwell-primary">${ic('plus',17)}新建任务</button>`:'')
     if(!native)return heading+empty('请打开 Maxwell POD Studio 桌面版','浏览器不能直接读取仓库。请使用桌面快捷方式，或在仓库中运行 npm run desktop -- -Agents。')
     return heading+`<div id="Maxwell-handoff">${body()}</div>`
   }
   function body(){
-    return `${problem||issues.length?`<p class="Maxwell-alert" role="alert">${esc(problem||issues.join(' · '))}</p>`:''}
+    return `${MaxwellRuns.systemBar()}${problem||issues.length?`<p class="Maxwell-alert" role="alert">${esc(problem||issues.join(' · '))}</p>`:''}
       <div class="Maxwell-board"><aside class="Maxwell-panel Maxwell-jobs">
        <div class="Maxwell-between"><h2>任务列表</h2><span class="Maxwell-meta">${jobs.filter(j=>j.status==='running').length} 进行中 · ${jobs.length} 项</span></div>
        <div class="Maxwell-tasklist">${jobs.map(row).join('')}</div>${timeline(active())}
-      </aside><section class="Maxwell-panel Maxwell-album">${galleryView()}</section></div>
+      </aside><section class="Maxwell-panel Maxwell-album">${MaxwellRuns.panel(active(),images)}${galleryView()}</section></div>
       <p class="Maxwell-origin">${esc(root||'正在读取仓库…')}</p>`
   }
   function indicators(){
@@ -88,15 +88,15 @@ const MaxwellFeed=(()=>{
     indicators()
   }
   function receive({data}){
+    MaxwellRuns.feedback(data)
+    if(data.type==='environment'||data.type==='runIssue'||data.type==='settled'){update();return}
     if(data.type==='queued'){
-      waiting=false;selectedId=queued=data.id;mode='job'
-      if($('#Maxwell-request'))dialog.close()
-      note('已保存到本地，请复制交接语给 Agent。')
+      selectedId=queued=data.id;mode='job'
+      note(data.launch?'正在启动执行器。':'已存到本地，可直接选择 Agent 执行。')
       return
     }
     if(data.type==='problem'){
-      problem=data.message;waiting=false
-      if($('#Maxwell-request')){$('#Maxwell-submit').disabled=false;note(problem)}
+      problem=data.message
       update();return
     }
     if(data.type!=='snapshot')return
@@ -117,31 +117,17 @@ const MaxwellFeed=(()=>{
       <dt>原始尺寸</dt><dd>${esc(item.size)} px</dd><dt>生成时间</dt><dd>${date(item.created)}</dd><dt>本地路径</dt><dd>${esc(item.path)}</dd></dl>
       <button data-mx="enlarge" class="Maxwell-btn">${ic('zoom',17)}切换原始尺寸</button></div></div>`,true)
   }
-  function compose(){
-    pop('写给 Agent 的需求',`<form id="Maxwell-request">
-      <p>需求只存到这个仓库。提交后复制交接语，发给 Codex 或其他 Agent 即可认领。</p>
-      ${field('title','任务名','','例如 第 09 张白模的设计评审','required maxlength="120"')}
-      ${area('brief','任务说明','','写下版型编号、需要的结果与限制。请勿填写密钥或客户隐私。',5,'required maxlength="500"')}
-      <button id="Maxwell-submit" class="Maxwell-btn Maxwell-primary" type="submit">加入待认领列表</button></form>`)
-    $('#Maxwell-request').onsubmit=e=>{
-      e.preventDefault()
-      const {title,brief}=e.target.elements
-      if(!title.value.trim()||!brief.value.trim())return note('请填写任务名和说明。')
-      if(waiting)return
-      waiting=true;$('#Maxwell-submit').disabled=true
-      request('enqueue',{title:title.value.trim(),note:brief.value.trim()})
-    }
-  }
   async function copy(){
     const j=active()
     if(!j)return
-    const text=j.status==='queued'?`请在 Maxwell POD Studio 仓库读取 AGENTS.md，再运行 node tools/agent.cjs show ${j.id}，认领这项本地需求并在执行时回报进度。仅执行已授权的内容。`:j.id
+    const text=j.id
     try{await navigator.clipboard.writeText(text);note('已复制')}
     catch{pop('复制到对话',area('handoff','选中后复制',text,'',5,'readonly'));modal.querySelector('textarea').select()}
   }
   function start(){
     if(!native)return
     native.addEventListener('message',receive)
+    MaxwellRuns.init()
     request('refresh')
     setInterval(()=>{
       if(document.hidden)return
@@ -153,7 +139,7 @@ const MaxwellFeed=(()=>{
       const el=e.target.closest('[data-mx]')
       if(!el)return
       const {mx,key}=el.dataset
-      if(mx==='new')return compose()
+      if(mx==='new')return MaxwellRuns.compose()
       if(mx==='refresh')return request('refresh')
       if(mx==='copy')return void copy()
       if(mx==='view')return showPhoto(key)

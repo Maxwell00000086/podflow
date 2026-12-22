@@ -1,4 +1,4 @@
-// Maxwell · POD Studio desktop handoff. The only write is a new local brief.
+// Maxwell · POD Studio local job record and verified image viewer.
 // Never expose the workspace as a WebView folder or run commands from a message.
 using System;
 using System.IO;
@@ -11,11 +11,32 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.Core;
 
-sealed class MaxwellBridge {
-  public sealed class Request { public string op {get;set;} public string title {get;set;} public string note {get;set;} }
+sealed partial class MaxwellBridge {
+  public sealed class Request {
+    public string op {get;set;}
+    public string title {get;set;}
+    public string note {get;set;}
+    public string id {get;set;}
+    public string provider {get;set;}
+    public string stage {get;set;}
+    public string mode {get;set;}
+    public string source {get;set;}
+    public string parent {get;set;}
+    public string input {get;set;}
+    public string art {get;set;}
+  }
   public sealed class Job {
     public int schema {get;set;} public int done {get;set;} public int total {get;set;}
     public string id {get;set;} public string title {get;set;} public string agent {get;set;} public string status {get;set;} public string note {get;set;} public string updated {get;set;} public string created {get;set;} public string brief {get;set;}
+    public string provider {get;set;}
+    public string stage {get;set;}
+    public string source {get;set;}
+    public string parent {get;set;}
+    public string result {get;set;}
+    public string prompt {get;set;}
+    public string mode {get;set;}
+    public string sourceHash {get;set;}
+    public string attempt {get;set;}
     public string[] images {get;set;}
     public Event[] history {get;set;}
   }
@@ -24,7 +45,7 @@ sealed class MaxwellBridge {
   public sealed class Gallery { public int schema {get;set;} public ImageRow[] images {get;set;} }
   readonly CoreWebView2 core;
   readonly string root, origin;
-  readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=8*1024*1024,RecursionLimit=12};
+  readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=32*1024*1024,RecursionLimit=12};
   readonly Dictionary<string,string> media=new Dictionary<string,string>();
   string last;
   const string album="06_CSV/Maxwell-gallery.json", folder=".maxwell/jobs";
@@ -52,9 +73,9 @@ sealed class MaxwellBridge {
       using(var reader=new StreamReader(input,Encoding.UTF8))return reader.ReadToEnd();
     }
   }
-  void Enqueue(Request req){
+  string Enqueue(Request req){
     string title=(req.title??"").Trim(),note=(req.note??"").Trim();
-    if(title.Length<1||title.Length>120||note.Length<1||note.Length>500)throw new ArgumentException();
+    if(title.Length<1||title.Length>120||note.Length<1||note.Length>8000)throw new ArgumentException();
     Directory.CreateDirectory(Local(folder));
     string id="brief-"+Guid.NewGuid().ToString("N").Substring(0,12);
     string now=DateTime.UtcNow.ToString("o");
@@ -63,15 +84,20 @@ sealed class MaxwellBridge {
     string target=Local(folder+"/"+id+".json"),temp=target+".tmp";
     File.WriteAllText(temp,json.Serialize(record),new UTF8Encoding(false));
     File.Move(temp,target);
-    core.PostWebMessageAsJson(json.Serialize(new{type="queued",id=id}));
+    core.PostWebMessageAsJson(json.Serialize(new{type="queued",id=id,launch=req.op=="execute"}));
+    return id;
   }
   void Receive(object sender,CoreWebView2WebMessageReceivedEventArgs e){
     var page=e.Source.Split('#')[0];
     if(page!=origin+"/index.html")return;
     try{
       var raw=e.WebMessageAsJson;
-      if(raw.Length>8192)return;
-      var req=json.Deserialize<Request>(raw);
+      if(raw.Length>72*1024*1024)throw new InvalidDataException();
+      var req=wire.Deserialize<Request>(raw);
+      if(req.op=="execute"||req.op=="stop"||req.op=="detect"||req.op=="recover"){
+        if(req.op=="execute"&&String.IsNullOrEmpty(req.id))req.id=Enqueue(req);
+        RunStep(req);return;
+      }
       if(req.op=="enqueue")Enqueue(req);
       else if(req.op!="poll"&&req.op!="refresh")return;
       Snapshot(req.op!="poll");
@@ -137,7 +163,7 @@ sealed class MaxwellBridge {
       var ext=Path.GetExtension(relative).ToLowerInvariant();
       string mime=ext==".png"?"png":ext==".webp"?"webp":"jpeg";
       e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(bytes,false),200,"OK",
-        "Content-Type: image/"+mime+"\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store");
+        "Access-Control-Allow-Origin: https://studio.maxwell.test\r\nContent-Type: image/"+mime+"\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store");
     }catch(Exception err){
       System.Diagnostics.Debug.WriteLine(err.Message);
 #if CHECK_BUILD

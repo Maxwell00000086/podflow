@@ -1,12 +1,12 @@
 # Maxwell · packaged desktop / isolated verification
-param([switch]$PrivateImages,[switch]$CheckBuild,[switch]$Shortcut)
+param([switch]$PrivateImages,[switch]$CheckBuild,[switch]$Shortcut,[switch]$LiveText)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 Push-Location $root
 try{
   $ver='1.0.4402.50'
   $pkg="$root/.local/webview2-$ver"
-  $dst="$root/dist/Maxwell"
+  $dst="$root/dist/Maxwell-0.5"
   $buildArgs=@("tools/build.cjs","--desktop")
   if($CheckBuild){
     $check="$root/.local/desktop-check-"+[guid]::NewGuid().ToString("N")
@@ -31,11 +31,13 @@ try{
   if($CheckBuild){
     $sandbox="$check/sandbox"
     New-Item -ItemType Directory -Path "$sandbox/tools" -Force|Out-Null
-    Copy-Item -LiteralPath "$root/tools/agent.cjs" -Destination "$sandbox/tools/"
+    Copy-Item -LiteralPath "$root/tools/agent.cjs","$root/tools/runner.cjs","$root/tools/providers.cjs" -Destination "$sandbox/tools/"
+    if($LiveText){Set-Content -LiteralPath "$check/live-text.txt" -Value "one text probe"}
     if($PrivateImages){
       New-Item -ItemType Directory -Path "$sandbox/06_CSV" -Force|Out-Null
       Copy-Item -LiteralPath "$root/06_CSV/Maxwell-gallery.json" -Destination "$sandbox/06_CSV/"
       Copy-Item -LiteralPath "$root/04_成图" -Destination $sandbox -Recurse
+      Copy-Item -LiteralPath "$root/03_出图任务","$root/工具" -Destination $sandbox -Recurse
     }
     $dst=$check
   }
@@ -75,7 +77,7 @@ try{
   $flags=@('/nologo','/target:winexe','/reference:System.Web.Extensions.dll','/platform:x64','/optimize+','/codepage:65001',"/win32icon:$icon","/out:$exe","/reference:$($dlls[0])","/reference:$($dlls[1])",'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll')
   if($CheckBuild){$flags+='/define:CHECK_BUILD'}
   $flags=$flags | ForEach-Object {$_[0]+$_.Substring(1).Replace('/','\')}
-  & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" @flags "$root\desktop\Studio.cs" "$root\desktop\MaxwellBridge.cs" "$root\desktop\MaxwellCheck.cs"
+  & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" @flags "$root\desktop\Studio.cs" "$root\desktop\MaxwellBridge.cs" "$root\desktop\MaxwellCheck.cs" "$root\desktop\MaxwellExecution.cs"
   if($LASTEXITCODE){throw 'Desktop build failed.'}
   if($CheckBuild){
     $proc=Start-Process -FilePath $exe -WorkingDirectory $dst -WindowStyle Hidden -PassThru
@@ -92,7 +94,11 @@ try{
     Start-Sleep -Milliseconds 2900
     $img=if($PrivateImages){@('--image','MX-009-B002')}else{@()}
     node "$sandbox/tools/agent.cjs" finish $task --agent Codex @img | Out-Null
-    if(!$proc.WaitForExit(16000)){throw "Window check timed out in $check"}
+    if($PrivateImages){
+      node "$root/test/desktop-fixture.cjs" $sandbox
+      if($LASTEXITCODE){throw "Image replay failed"}
+    }
+    if(!$proc.WaitForExit($(if($LiveText){155000}else{45000}))){throw "Window check timed out in $check"}
     Assert-MaxwellWindow
     if(!(Test-Path "$check/verify.txt")){throw "Desktop check failed in $check"}
     Get-Content "$check/verify.txt"
@@ -100,7 +106,7 @@ try{
     $lnk=Join-Path ([Environment]::GetFolderPath('Desktop')) 'Maxwell POD Studio.lnk'
     $shell=New-Object -ComObject WScript.Shell
     $link=$shell.CreateShortcut($lnk)
-    if((Test-Path $lnk) -and $link.TargetPath -notin @([IO.Path]::GetFullPath($exe),[IO.Path]::GetFullPath("$root/dist/desktop/maxwell POD Studio.exe"))){throw 'A different shortcut already uses this name.'}
+    if((Test-Path $lnk) -and $link.TargetPath -notin @([IO.Path]::GetFullPath($exe),[IO.Path]::GetFullPath("$root/dist/desktop/maxwell POD Studio.exe"),[IO.Path]::GetFullPath("$root/dist/Maxwell/Maxwell POD Studio.exe"))){throw 'A different shortcut already uses this name.'}
     $link.Arguments=""
     $link.TargetPath=[IO.Path]::GetFullPath($exe);$link.WorkingDirectory=[IO.Path]::GetFullPath($dst);$link.IconLocation=$link.TargetPath+',0'
     $link.Description='Maxwell POD Studio';$link.Save()

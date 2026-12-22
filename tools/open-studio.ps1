@@ -2,7 +2,7 @@
 param([switch]$Agents,[switch]$Themes,[switch]$Check)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
-$exe=Join-Path $root 'dist/Maxwell/Maxwell POD Studio.exe'
+$exe=Join-Path $root 'dist/Maxwell-0.5/Maxwell POD Studio.exe'
 if(!(Test-Path -LiteralPath $exe)){ $exe=Join-Path $root 'Maxwell POD Studio.exe' }
 if(!(Test-Path -LiteralPath $exe)){throw '此副本只有源码。请在 Windows 使用 PowerShell 7 运行 ./desktop/build.ps1，再启动 Maxwell POD Studio。'}
 $folder=Split-Path $exe -Parent

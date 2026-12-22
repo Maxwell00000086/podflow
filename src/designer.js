@@ -132,6 +132,7 @@ function design(){
     <p>每行一单，也可粘贴表格。印字和图案构思均可用 {变量}，例如 {mascot}。表头须与变量对应。<button class="Maxwell-exampleLink" data-action="variableHelp">查看例子</button></p></div>
     <details id="textreview"><summary>编辑 AI 补充要求并查看本条提示词</summary>${area('notes','构图与风格补充',c.notes,'如 丝网印刷，只用两色。请勿填写订单信息。',2)}<pre id="promptView"></pre></details>
     <div id="ordermsg"></div>
+    ${MaxwellRuns.enabled()?'<button class="Maxwell-btn Maxwell-primary" data-run="design">用 Codex 制作当前设计</button>':''}
     <div class="Maxwell-row">${btn('saveUS','保存为商品','box') }${btn('exportUS',s.mode==='hybrid'?'导出本地套版':'导出 AI 任务','down','Maxwell-primary')}</div>
     <p>一个设计对应一个 SPU。订单文字仅用于本次预览与导出，不写入商品或 Shopify。导出文件包含明文，请妥善保管。</p>
     </section></div>`
@@ -165,7 +166,7 @@ async function refreshProof(){
     paintProof(output,base,art,c,group.lines)
     $('#promptView').textContent=s.mode==='hybrid'?(s.art?'复用已上传的图案，无需 AI。':'无字图案任务 '+group.concept+'\n'+US.master(effective))+'\n\n本地印字\n'+group.lines.join('\n'):b?US.full(effective,group.lines,ref(),b,!!art):'需先回传一张底图。'
     const tasks=s.mode==='hybrid'?0:gs.length
-    msg.innerHTML=`<p class="Maxwell-tip">${count} 条记录 · ${gs.length} 份设计 · ${cs.length} 种构思 · ${tasks} 份整图 AI 任务<br>${s.mode==='hybrid'?(s.art?'复用已导入图案，文字在本机合成。':'当前仅排印文字。需要图形时请先导入无字母稿。'):'仅下载提示词和底图，不自动调用模型。'}${b?.ok?'':' 请先核对并确认底图后导出。'}</p>`
+    msg.innerHTML=`<p class="Maxwell-tip">${count} 条记录 · ${gs.length} 份设计 · ${cs.length} 种构思 · ${tasks} 份整图 AI 任务<br>${s.mode==='hybrid'?(s.art?'复用已导入图案，文字在本机合成。':'当前仅排印文字。需要图形时请先导入无字母稿。'):'导出任务包不会执行。直接制作时仅提交当前设计。'}${b?.ok?'':' 请先核对并确认底图后导出。'}</p>`
     if(cs.length>1&&(s.art||s.mode==='hybrid')){
       msg.innerHTML+='<p class="Maxwell-alert">有多种图案构思，请按构思分批套版，或移除共用图案后选择 AI 整图。</p>'
       exp.disabled=true

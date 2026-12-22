@@ -62,12 +62,12 @@ function info(root){
     }catch{problems.push(f)}
   }
   jobs.sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))
-  const available=['dist/Maxwell/Maxwell POD Studio.exe','Maxwell POD Studio.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
+  const available=['dist/Maxwell-0.5/Maxwell POD Studio.exe','Maxwell POD Studio.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
   return {project:'Maxwell POD Studio',desktop:available||null,notice:available?'已找到 Maxwell POD Studio 独立桌面版。打开「Agent 进度」查看任务和生产图片。':'Maxwell POD Studio 提供独立桌面版，当前副本需要先在 Windows 构建。',
     launch:'pwsh -NoProfile -File tools/open-studio.ps1 -Agents',guide:'docs/Agent接入.md',
     jobs,problems,images:gallery(root).map(i=>i.id)}
 }
-function run(root,argv){
+function run(root,argv,output){
   const [action='info',id,...args]=argv
   if(action==='info')return info(root)
   if(action==='images')return gallery(root)
@@ -122,6 +122,9 @@ function run(root,argv){
     if(action==='block'||action==='fail')j.status=action==='block'?'blocked':'failed'
     if(action==='resume')j.status='running'
     j.note=line(opts.note??({start:'开始执行',claim:'已认领',resume:'继续执行',finish:'已完成'})[action],500,'--note')
+    if(output)for(const k of ['stage','source','parent','result','prompt','mode','provider','sourceHash','attempt','associated']){
+      if(typeof output[k]==='string')j[k]=output[k]
+    }
     j.updated=now
     j.history=[...j.history,{at:now,status:j.status,done:j.done,note:j.note}].slice(-40)
     const out=JSON.stringify(j,null,2)+'\n'
@@ -135,7 +138,7 @@ function run(root,argv){
     fs.unlinkSync(lock)
   }
 }
-module.exports={run,verified}
+module.exports={run,verified,filesAt,validId,check}
 if(require.main===module){
   try{console.log(JSON.stringify(run(path.join(__dirname,'..'),process.argv.slice(2)),null,2))}
   catch(e){console.error(e.message);process.exitCode=1}
