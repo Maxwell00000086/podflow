@@ -1,10 +1,19 @@
 # maxwell POD Studio
 
-作者 **maxwell**　·　0.1.0　·　独立 POD 服装工作台原型
+作者 **maxwell**　·　0.2.0　·　独立 POD 服装工作台原型
 
 [从版型到商品的完整工作流](docs/POD工作流.md)　/　[导出与验收](docs/导出与验收.md)
 
-## 打开
+## Windows 桌面版
+
+双击桌面快捷方式 **maxwell POD Studio**，或把 Windows 便携包完整解压，运行 **maxwell POD Studio.exe**。保留旁边的 app 目录与 WebView2 文件。当前适配 Windows x64，使用本机 Microsoft Edge WebView2 运行时，不需要先打开浏览器或启动服务。
+
+首次启动显示 MX-009 原图、保色底图和纯白白模。使用倍率滑块并在图上移动鼠标，可以同步对比细节。关闭后再次查看，请选中 MX-009 后点“原图与底图对比”。两版都是候选，需要核对后手动确认。
+
+桌面版数据在本机用户的 LocalAppData / maxwell / POD Studio / Profile，独立于浏览器版。备份和恢复仍在右上角本地工作区内。恢复是替换操作，不自动合并。
+开发构建用 PowerShell 7 运行 desktop/build.ps1。首次构建会从 Microsoft 的 NuGet 包获取 WebView2 SDK，检查文件校验值与签名。加 -PrivateImages 可读取本地样本与 MX-009 任务表，加 -Shortcut 写入当前 Windows 用户的桌面快捷方式。图片可在 04_成图 内另存，任务 CSV 保存在 03_出图任务，运行 工具/刷新图片清单.ps1 检查一一对应。私人数据不提交源码库。
+
+## 浏览器版
 
 - 私人工作版双击 **maxwell.html**，15 张参考图内嵌其中，按提交顺序编号。右上角“工作流”可以随时查看五个步骤。首次建议查看 MX-009。
 - 纯源码版双击 **index.html**，保持 src 文件夹相对位置不变。初次运行素材库为空，可批量导入自己的图片。使用现代桌面版 Chrome 或 Edge。

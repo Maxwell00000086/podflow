@@ -24,11 +24,22 @@ const refs = personal ? notes.map(([name,kind,keep,remove,tint,hint,rects],i)=>{
     original:{name:file,w,h,data:'data:image/jpeg;base64,'+data.toString('base64')}, blanks:[]}
 }) : []
 const read=p=>fs.readFileSync(p,'utf8')
+const desktop=process.argv.includes('--desktop')
+if(personal&&fs.existsSync('.local/blank-records.json')){
+  for(const rec of JSON.parse(read('.local/blank-records.json'))){
+    const r=refs.find(r=>r.id===rec.商品型号)
+    const png=fs.readFileSync(rec.图片路径)
+    if(!r||rec.版本!=='B'+String(r.blanks.length+1).padStart(3,'0')||png.readUInt32BE(0)!==0x89504e47)
+      throw Error('Check blank version '+rec.图片编号)
+    const file={name:path.basename(rec.图片路径),w:png.readUInt32BE(16),h:png.readUInt32BE(20),data:'data:image/png;base64,'+png.toString('base64')}
+    r.blanks.push({id:rec.版本,file,keep:r.keep,tint:r.tint,mode:rec.用途,ok:false,exact:true,tool:rec.生成工具,time:rec.生成时间,prompt:rec.提示词})
+  }
+}
 const src=read('index.html').replace('<link rel="stylesheet" href="src/studio.css">',()=>'<style>'+read('src/studio.css')+'</style>')
   .replace('id="seed">[]',()=> 'id="seed">'+JSON.stringify(refs).replaceAll('<','\\u003c'))
   .replace(/<script src="(src\/[\w.]+)"><\/script>/g,(_,file)=>'<script>'+read(file).replaceAll('</script','<\\/script')+'</script>')
 if (src.includes('src="src/')||src.includes('href="src/')||personal&&!src.includes('data:image/jpeg;base64,')) throw Error('Check assets')
-const dest=personal?'maxwell.html':'dist/maxwell.html'
-fs.mkdirSync('dist',{recursive:true})
+const dest=desktop?'dist/desktop/app/index.html':personal?'maxwell.html':'dist/maxwell.html'
+fs.mkdirSync(path.dirname(dest),{recursive:true})
 fs.writeFileSync(dest,src)
 console.log(dest,refs.length,'references · author maxwell')

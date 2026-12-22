@@ -71,6 +71,10 @@ async function init(){
   selectRef(db.refs.find(r=>r.id==='MX-009')?.id||db.refs[0]?.id)
   db.products.forEach(p=>state.checked.add(p.id))
   render()
+  if(location.hash==='#review'&&ref()?.blanks.length&&!localStorage.getItem('maxwell-previewed')){
+    compareAll()
+    localStorage.setItem('maxwell-previewed','1')
+  }
 }
 function save(){
   if(inMemory||locked)return
@@ -157,7 +161,7 @@ function inspector(){
     <div class="meta">${r.id} <em>·</em> ${size(r.original)} px <em>·</em> ${POD.ext(r.original).toUpperCase()}</div>
     <dl><dt>保留</dt><dd>${esc(r.keep)}</dd><dt>替换</dt><dd>${esc(r.remove)}</dd></dl>
     ${POD.low(r)?'<p class="alert">分辨率较低，建议补充高清原图。</p>':''}
-    <div class="fill">${next(2,r.blanks.length?'查看版型底图':'制作版型底图')}</div>
+    <div class="fill">${r.blanks.length?btn('compareAll','原图与底图对比','image'):''}${next(2,r.blanks.length?'查看版型底图':'制作版型底图')}</div>
     </section>`
 }
 function gallery(){
@@ -173,7 +177,7 @@ function blank(){
   return head('版型底图','先清理旧主题，核对布纹和结构后再复用。',chooseRef())+
   `<div class="split"><div class="panel work">
     <div class="between"><h2>${state.compare&&b?'回传底图 · '+b.id:'原图 · '+esc(r.name)}</h2>
-      <div class="row">${b?btn('compare',state.compare?'切换原图':'查看回传底图','image','mini'):''}${act('zoom','放大','zoom')}</div></div>
+      <div class="row">${b?btn('compareAll','对比底图','image','mini')+btn('compare',state.compare?'切换原图':'最新底图','','mini'):''}${act('zoom','放大','zoom')}</div></div>
     <div class="canvas">${state.compare&&b?pic(b.file):target(r,true)}</div>
     ${state.compare&&b?`<p>原图 ${size(r.original)} px　回传 ${size(b.file)} px</p>`:`<div class="between"><p>在原图上拖动，标记需要检查的区域。框不会写入图片。</p>${btn('undo','撤销末框','','mini')}</div>`}
     <p class="tip">${esc(r.hint)}</p>
@@ -389,6 +393,27 @@ function editRef(){
     e.preventDefault();Object.assign(r,Object.fromEntries(new FormData(e.target)));state.filter=categories[0];state.search='';dialog.close();save();render()
   }
 }
+function compareAll(){
+  const r=ref()
+  const versions=[{id:r.id,mode:'原始参考图',file:r.original},...r.blanks]
+  pop(esc(r.name)+' · 版型对比',`<div class="reviewbar"><p>拖动倍率，在任一图片上移动鼠标，同步查看三处相同位置。</p><label>倍率 <input type="range" name="scale" min="1" max="4" step=".25" value="1"><output>1×</output></label></div>
+    <div class="triple">${versions.map((v,i)=>`<article><h3>${esc(v.mode)} <small>${v.id}</small></h3>
+      <div class="pan">${pic(v.file,v.mode)}</div><div class="between"><p>${size(v.file)} px</p>
+      ${i?btn('getBlank','保存 PNG','down','mini','data-id="'+v.id+'"'):''}</div></article>`).join('')}</div>`,true)
+  dialog.classList.add('comparison')
+  const scale=modal.querySelector('[name="scale"]')
+  const images=modal.querySelectorAll('.pan img')
+  scale.oninput=()=>{
+    images.forEach(img=>img.style.transform='scale('+scale.value+')')
+    modal.querySelector('output').textContent=scale.value+'×'
+  }
+  for(const pan of modal.querySelectorAll('.pan')){
+    pan.onpointermove=e=>{
+      const box=pan.getBoundingClientRect()
+      images.forEach(img=>img.style.transformOrigin=((e.clientX-box.x)*100/box.width)+'% '+((e.clientY-box.y)*100/box.height)+'%')
+    }
+  }
+}
 function showBlank(b){
   const r=ref()
   pop('底图核对 · '+b.id,`<div class="compare"><figure>${pic(r.original)}<figcaption>原图 · ${size(r.original)}</figcaption></figure><figure>${pic(b.file)}<figcaption>${esc(b.mode)} · ${size(b.file)}</figcaption></figure></div>
@@ -448,13 +473,13 @@ function guide(){
     ['关联图像与 SKU','填写颜色和尺码，取消不可售组合。每种颜色回传选用主图，其他视图共用 SPU。生产图稿另存。'],
     ['批量导出','打包本地成图，托管后填入 HTTPS 直链，再导出一份 Shopify 草稿 CSV。导入预览通过后仍需单独核对工厂模板及履约。']
   ]
-  pop('maxwell  /  POD 工作流',lines.map(([t,d],i)=>`<button class="guide" data-go="${i+1}"><b>0${i+1}</b><div><h3>${t}</h3><p>${d}</p></div>${ic('right')}</button>`).join('')+'<p>作者 maxwell · v0.1 · 工作台离线运行，未接入图像服务和店铺。点击任意步骤可前往对应页面。</p>')
+  pop('maxwell  /  POD 工作流',lines.map(([t,d],i)=>`<button class="guide" data-go="${i+1}"><b>0${i+1}</b><div><h3>${t}</h3><p>${d}</p></div>${ic('right')}</button>`).join('')+'<p>作者 maxwell · v0.2 · 工作台离线运行，未接入图像服务和店铺。点击任意步骤可前往对应页面。</p>')
 }
 function backup(){
   pop('本地工作区',`<p>${inMemory?'目前只有内存临时副本，请下载备份。':'数据保存在当前浏览器的本地存储。移动文件、清除缓存或更换浏览器前，请导出备份。'}</p>
     <p>${db.refs.length} 份素材 · ${db.products.length} 个商品。备份内含原始图像，请妥善保管。</p>
     <div class="row">${btn('backupFile','下载完整备份','down','primary')}${btn('restore','从备份恢复','up')}</div>
-    <hr>${btn('referenceCsv','下载素材清单 CSV','down')}<p>maxwell POD Studio · 本地版 0.1</p>`)
+    <hr>${btn('referenceCsv','下载素材清单 CSV','down')}<p>maxwell POD Studio · 本地版 0.2</p>`)
 }
 function validate(data){
   function assert(ok){if(!ok)throw Error('备份格式或关联不正确，未覆盖工作区。')}
@@ -530,6 +555,7 @@ async function doAction(a,key){
       const file=state.step===2&&state.compare&&active()?active().file:r.original
       return pop(esc(r.name)+' · '+size(file),pic(file,'','full'),true)
     }
+    case 'compareAll':return compareAll()
     case 'compare':state.compare=!state.compare;break
     case 'undo':r.rects.pop();save();break
     case 'blankPack':return taskPack(r)

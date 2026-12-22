@@ -1,0 +1,82 @@
+param([switch]$PrivateImages,[switch]$CheckBuild,[switch]$Shortcut)
+$ErrorActionPreference='Stop'
+$root=Split-Path $PSScriptRoot -Parent
+Push-Location $root
+try{
+  $ver='1.0.4402.50'
+  $pkg="$root/.local/webview2-$ver"
+  $dst="$root/dist/desktop"
+  $sdk="$pkg/lib/net462"
+  if(!(Test-Path "$root/.local")){New-Item -ItemType Directory "$root/.local"|Out-Null}
+  if(!(Test-Path "$pkg.nupkg")){
+    Invoke-WebRequest -Uri "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$ver/microsoft.web.webview2.$ver.nupkg" -OutFile "$pkg.nupkg" -TimeoutSec 45
+  }
+  if((Get-FileHash "$pkg.nupkg").Hash -ne 'CE932A5FC2E49A050839434EEC3D31F8FF0B7CB8E2FFCC79CB541B256F4B1F2B'){throw 'SDK download checksum mismatch.'}
+  if(!(Test-Path "$pkg")){[IO.Compression.ZipFile]::ExtractToDirectory("$pkg.nupkg",$pkg)}
+  if($PrivateImages){
+    if(Test-Path '03_出图任务/MX-009.csv'){
+      & "$root/工具/刷新图片清单.ps1"
+      Import-Csv -LiteralPath '03_出图任务/MX-009.csv' -Encoding UTF8 | ConvertTo-Json -Depth 3 -AsArray | Set-Content '.local/blank-records.json' -Encoding utf8NoBOM
+    }
+    node tools/build.cjs --desktop --private
+  }else{node tools/build.cjs --desktop}
+  if($LASTEXITCODE){throw 'Web app build failed.'}
+  if($CheckBuild){
+    $check="$root/.local/desktop-check"
+    New-Item -ItemType Directory "$check/app" -Force|Out-Null
+    Copy-Item -LiteralPath "$dst/app/index.html" -Destination "$check/app/index.html"
+    $dst=$check
+  }
+  $dlls=@("$sdk/Microsoft.Web.WebView2.Core.dll","$sdk/Microsoft.Web.WebView2.WinForms.dll","$pkg/runtimes/win-x64/native/WebView2Loader.dll")
+  foreach($dll in $dlls){
+    if((Get-AuthenticodeSignature -LiteralPath $dll).Status -ne 'Valid'){throw 'WebView2 library signature check failed.'}
+    Copy-Item -LiteralPath $dll -Destination $dst
+  }
+  foreach($notice in 'LICENSE','NOTICE'){Copy-Item -LiteralPath "$pkg/$notice.txt" -Destination "$dst/WebView2-$notice.txt"}
+  # Reuse the Studio wordmark's vector M for the desktop application icon.
+  Add-Type -AssemblyName System.Drawing
+  $bitmap=[Drawing.Bitmap]::new(256,256)
+  $g=[Drawing.Graphics]::FromImage($bitmap)
+  $g.SmoothingMode='AntiAlias'
+  $g.ScaleTransform(4,4)
+  $shape=[Drawing.Drawing2D.GraphicsPath]::new()
+  foreach($a in @(@(0,0,180),@(40,0,270),@(40,40,0),@(0,40,90))){$shape.AddArc($a[0],$a[1],24,24,$a[2],90)}
+  $shape.CloseFigure()
+  $blue=[Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#2858E7'))
+  $g.FillPath($blue,$shape)
+  $g.TranslateTransform(10,14)
+  function Write-LogoPolygon([string]$color,[int[]]$coords){
+    $points=for($i=0;$i -lt $coords.Count;$i+=2){[Drawing.Point]::new($coords[$i],$coords[$i+1])}
+    $brush=[Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml($color))
+    $g.FillPolygon($brush,[Drawing.Point[]]$points)
+    $brush.Dispose()
+  }
+  Write-LogoPolygon '#FFFFFF' (1,31,12,5,20,5,23,16,32,5,44,5,33,31,23,31,29,17,19,29,15,17,10,31)
+  Write-LogoPolygon '#B1CEFF' (12,5,19,29,23,16,20,5)
+  Write-LogoPolygon '#B1CEFF' (23,31,29,17,44,5)
+  $g.Dispose();$blue.Dispose();$shape.Dispose()
+  $mem=[IO.MemoryStream]::new();$bitmap.Save($mem,[Drawing.Imaging.ImageFormat]::Png);$bitmap.Dispose()
+  $icon="$root/.local/studio.ico"
+  $bw=[IO.BinaryWriter]::new([IO.File]::Create($icon))
+  $bw.Write([byte[]](0,0,1,0,1,0,0,0,0,0,1,0,32,0));$bw.Write([int]$mem.Length);$bw.Write([int]22);$bw.Write($mem.ToArray());$bw.Dispose();$mem.Dispose()
+  $exe="$dst/maxwell POD Studio.exe"
+  $flags=@('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',"/win32icon:$icon","/out:$exe","/reference:$($dlls[0])","/reference:$($dlls[1])",'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll')
+  if($CheckBuild){$flags+='/define:CHECK_BUILD'}
+  $flags=$flags | ForEach-Object {$_[0]+$_.Substring(1).Replace('/','\')}
+  & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" @flags "$root\desktop\Studio.cs"
+  if($LASTEXITCODE){throw 'Desktop build failed.'}
+  if($CheckBuild){
+    $proc=Start-Process -FilePath $exe -WorkingDirectory $dst -WindowStyle Hidden -PassThru
+    if(!$proc.WaitForExit(30000)){throw 'Window check timed out.'}
+    if(!(Test-Path "$dst/verify.txt")){throw 'Desktop check failed. Check the isolated profile.'}
+    Get-Content "$dst/verify.txt"
+  }elseif($Shortcut){
+    $lnk=Join-Path ([Environment]::GetFolderPath('Desktop')) 'maxwell POD Studio.lnk'
+    $shell=New-Object -ComObject WScript.Shell
+    $link=$shell.CreateShortcut($lnk)
+    if((Test-Path $lnk) -and $link.TargetPath -ne [IO.Path]::GetFullPath($exe)){throw 'A different shortcut already uses this name.'}
+    $link.TargetPath=[IO.Path]::GetFullPath($exe);$link.WorkingDirectory=[IO.Path]::GetFullPath($dst);$link.IconLocation=$link.TargetPath+',0'
+    $link.Description='maxwell POD Studio';$link.Save()
+    Write-Output $lnk
+  }
+}finally{Pop-Location}

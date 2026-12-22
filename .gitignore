@@ -6,3 +6,6 @@ node_modules/
 *.zip
 .env*
 maxwell.html
+03_出图任务/
+04_成图/
+06_CSV/
