@@ -26,9 +26,12 @@ function designPrompt(r,p,b,color=''){
 }
 function newProduct(db,r,theme,brief,art){
   let n=1
-  while(db.products.some(p=>p.id===r.id+'-D'+id(n))||r.reserved?.includes(r.id+'-D'+id(n)))n++
+  const used=new Set([db,...(db.others||[])].flatMap(space=>[...space.products.map(p=>p.id),...(space.refs?.find(x=>x.id===r.id)?.reserved||[])]))
+  while(used.has(r.id+'-D'+id(n))||r.reserved?.includes(r.id+'-D'+id(n)))n++
   const b=r.blanks.filter(b=>b.ok).at(-1)
-  return {id:r.id+'-D'+id(n),ref:r.id,bid:b?.id||'',theme,brief,art,title:'',colors:'',sizes:'',price:'',media:[],rights:false,exclude:[],supplier:''}
+  const draft={id:r.id+'-D'+id(n),ref:r.id,bid:b?.id||'',theme,brief,art,title:'',description:'',colors:'',sizes:'',price:'',media:[],rights:false,exclude:[],supplier:''}
+  const reference=db.references?.find(x=>x.id===db.defaultRef)
+  return reference&&root.MaxwellMarket?root.MaxwellMarket.adopt(draft,reference):draft
 }
 function options(text){
   if(!text.trim())return []
@@ -83,7 +86,7 @@ function issues(db,p){
   }catch(e){errs.push(e.message)}
   return errs
 }
-const headers=['Title','URL handle','Published on online store','Status','SKU','Option1 name','Option1 value','Option2 name','Option2 value','Price','Product image URL','Image position','Image alt text','Variant image URL']
+const headers=['Title','URL handle','Published on online store','Status','SKU','Option1 name','Option1 value','Option2 name','Option2 value','Price','Product image URL','Image position','Image alt text','Variant image URL','Description']
 function shopify(db,products){
   if(!products.length)throw Error('请选择商品。')
   const rows=[headers], used=new Set()
@@ -99,7 +102,8 @@ function shopify(db,products){
       if(v)used.add(v.sku)
       rows.push([i?'':p.title.trim(),p.id.toLowerCase(),i?'':'false',i?'':'draft',
         v?.sku||'',v?'Color':'',v?.c.label||'',v?'Size':'',v?.s.label||'',v?p.price:'',
-        m?.url||'',m?i+1:'',m?.alt||'',v?ms.find(x=>x.role==='主图'&&match(x,v.c.code)).url:''])
+        m?.url||'',m?i+1:'',m?.alt||'',v?ms.find(x=>x.role==='主图'&&match(x,v.c.code)).url:'',
+        i||!p.description?.trim()?'':'<p>'+p.description.trim().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replace(/\r?\n/g,'<br>')+'</p>'])
     }
   }
   return rows
@@ -128,10 +132,10 @@ function manifest(db,ps){
   return rows
 }
 function skuRows(ps){
-  const rows=[['SPU','商品标题','SKU','颜色','尺码','售价','供应商款号','主图文件名','图稿文件名（待核工艺）']]
+  const rows=[['SPU','商品标题','SKU','颜色','尺码','售价','供应商款号','主图文件名','图稿文件名（待核工艺）','商品描述']]
   for(const p of ps)for(const v of variants(p)){
     const m=sales(p).find(m=>m.role==='主图'&&match(m,v.c.code))
-    rows.push([p.id,p.title,v.sku,v.c.label,v.s.label,p.price,p.supplier,m?mediaName(p,m):'',p.media.filter(m=>m.role==='印花稿'&&m.ok&&(!m.color||match(m,v.c.code))).map(m=>mediaName(p,m)).join(' | ')])
+    rows.push([p.id,p.title,v.sku,v.c.label,v.s.label,p.price,p.supplier,m?mediaName(p,m):'',p.media.filter(m=>m.role==='印花稿'&&m.ok&&(!m.color||match(m,v.c.code))).map(m=>mediaName(p,m)).join(' | '),p.description||''])
   }
   return rows
 }

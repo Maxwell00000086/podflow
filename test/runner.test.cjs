@@ -85,3 +85,17 @@ test('执行事故不显示成功，未结束任务互斥',async t=>{
   assert.equal(get().status,'failed')
   assert.equal(get().note,'模拟失败')
 })
+test('集合只支持限定数量的图片做文字发散，返回后清理本次临时文件',async t=>{
+  const {root,req,get,provider}=init(t)
+  const input='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB'
+  const request={...req,input,source:'MX-002',extra:[input,input]}
+  await assert.rejects(executeJob(root,{...request,extra:Array(6).fill(input)},provider))
+  await assert.rejects(executeJob(root,{...request,provider:'claude'},provider))
+  let photos
+  const submit=provider.execute
+  provider.execute=async x=>{photos=x.files.slice();assert.ok(photos.every(f=>fs.existsSync(f)));return submit(x)}
+  await executeJob(root,request,provider)
+  assert.equal(photos.length,3)
+  assert.ok(photos.every(f=>!fs.existsSync(f)))
+  assert.equal(get().status,'done')
+})

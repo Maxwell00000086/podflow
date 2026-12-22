@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.Core;
 [assembly:AssemblyTitle("Maxwell POD Studio")]
 [assembly:AssemblyProduct("Maxwell POD Studio")]
 [assembly:AssemblyCompany("Maxwell")]
-[assembly:AssemblyVersion("0.5.0.0")]
+[assembly:AssemblyVersion("0.6.0.0")]
 
 sealed class Studio : Form {
   readonly WebView2 web = new WebView2();
@@ -71,7 +71,7 @@ sealed class Studio : Form {
       core.Settings.IsStatusBarEnabled=false;
       core.Settings.AreDefaultContextMenusEnabled=false;
       core.Settings.IsZoomControlEnabled=true;
-      // Maxwell · a portable copy owns its own feed. dist/Maxwell-0.5 uses the source workspace.
+      // Maxwell · a portable copy owns its own feed. dist/Maxwell-0.6 uses the source workspace.
       string appHome=AppDomain.CurrentDomain.BaseDirectory;
       string repo=Path.GetFullPath(Path.Combine(appHome,"..",".."));
       string project=File.Exists(Path.Combine(appHome,"tools","agent.cjs"))?appHome:

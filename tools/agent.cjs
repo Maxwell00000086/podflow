@@ -62,7 +62,7 @@ function info(root){
     }catch{problems.push(f)}
   }
   jobs.sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))
-  const available=['dist/Maxwell-0.5/Maxwell POD Studio.exe','Maxwell POD Studio.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
+  const available=['dist/Maxwell-0.6/Maxwell POD Studio.exe','Maxwell POD Studio.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
   return {project:'Maxwell POD Studio',desktop:available||null,notice:available?'已找到 Maxwell POD Studio 独立桌面版。打开「Agent 进度」查看任务和生产图片。':'Maxwell POD Studio 提供独立桌面版，当前副本需要先在 Windows 构建。',
     launch:'pwsh -NoProfile -File tools/open-studio.ps1 -Agents',guide:'docs/Agent接入.md',
     jobs,problems,images:gallery(root).map(i=>i.id)}

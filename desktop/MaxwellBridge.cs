@@ -17,6 +17,8 @@ sealed partial class MaxwellBridge {
     public string title {get;set;}
     public string note {get;set;}
     public string id {get;set;}
+    public string spu {get;set;} public string color {get;set;}
+    public string space {get;set;} public string purpose {get;set;} public string ticket {get;set;}
     public string provider {get;set;}
     public string stage {get;set;}
     public string mode {get;set;}
@@ -24,10 +26,14 @@ sealed partial class MaxwellBridge {
     public string parent {get;set;}
     public string input {get;set;}
     public string art {get;set;}
+    public bool proxy {get;set;} public string url {get;set;} public string token {get;set;}
+    public string[] extra {get;set;}
   }
   public sealed class Job {
     public int schema {get;set;} public int done {get;set;} public int total {get;set;}
     public string id {get;set;} public string title {get;set;} public string agent {get;set;} public string status {get;set;} public string note {get;set;} public string updated {get;set;} public string created {get;set;} public string brief {get;set;}
+    public string spu {get;set;} public string color {get;set;}
+    public string space {get;set;} public string purpose {get;set;} public string ticket {get;set;}
     public string provider {get;set;}
     public string stage {get;set;}
     public string source {get;set;}
@@ -79,7 +85,7 @@ sealed partial class MaxwellBridge {
     Directory.CreateDirectory(Local(folder));
     string id="brief-"+Guid.NewGuid().ToString("N").Substring(0,12);
     string now=DateTime.UtcNow.ToString("o");
-    var record=new Job{schema=1,id=id,title=title,brief=note,note=note,status="queued",agent="",total=1,created=now,updated=now,
+    var record=new Job{schema=1,id=id,space=req.space,spu=req.spu,color=req.color,purpose=req.purpose,ticket=req.ticket,title=title,brief=note,note=note,status="queued",agent="",total=1,created=now,updated=now,
       history=new[]{new Event{at=now,status="queued",note=note}},images=new string[0]};
     string target=Local(folder+"/"+id+".json"),temp=target+".tmp";
     File.WriteAllText(temp,json.Serialize(record),new UTF8Encoding(false));
@@ -94,7 +100,7 @@ sealed partial class MaxwellBridge {
       var raw=e.WebMessageAsJson;
       if(raw.Length>72*1024*1024)throw new InvalidDataException();
       var req=wire.Deserialize<Request>(raw);
-      if(req.op=="execute"||req.op=="stop"||req.op=="detect"||req.op=="recover"){
+      if(req.op=="webref"||req.op=="webimage"||req.op=="execute"||req.op=="stop"||req.op=="detect"||req.op=="recover"){
         if(req.op=="execute"&&String.IsNullOrEmpty(req.id))req.id=Enqueue(req);
         RunStep(req);return;
       }

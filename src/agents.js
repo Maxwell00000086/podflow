@@ -8,7 +8,7 @@ const MaxwellFeed=(()=>{
   const date=x=>Number.isFinite(Date.parse(x))?clock.format(new Date(x)):'时间未知'
   const media=i=>'https://media.maxwell.invalid/Maxwell-media/'+i.sha
   const photo=(i,lazy=true)=>`<img ${lazy?'loading="lazy"':''} src="${media(i)}" alt="${esc(i.role)} · ${esc(i.id)}">`
-  let jobs=[],images=[],issues=[],root='',selectedId='',mode='all',received=0,problem='',lastHeartbeat=0
+  let allJobs=[],jobs=[],images=[],issues=[],root='',selectedId='',mode='all',received=0,problem='',lastHeartbeat=0
   let queued=''
   const active=()=>jobs.find(j=>j.id===selectedId)||jobs[0]
   function request(op='poll',extra={}){
@@ -88,6 +88,7 @@ const MaxwellFeed=(()=>{
     indicators()
   }
   function receive({data}){
+    if(data.type==='webdata'){MaxwellSources.received(data).catch(error);return}
     MaxwellRuns.feedback(data)
     if(data.type==='environment'||data.type==='runIssue'||data.type==='settled'){update();return}
     if(data.type==='queued'){
@@ -101,7 +102,8 @@ const MaxwellFeed=(()=>{
     }
     if(data.type!=='snapshot')return
     const priority={running:0,blocked:1,queued:2,failed:3,done:4}
-    jobs=data.jobs.filter(j=>Object.hasOwn(labels,j.status)).map(j=>({...j,images:j.images||[],history:(j.history||[]).filter(Boolean)})).sort((a,b)=>priority[a.status]-priority[b.status]||Date.parse(b.updated)-Date.parse(a.updated))
+    allJobs=data.jobs.filter(j=>Object.hasOwn(labels,j.status)).map(j=>({...j,images:j.images||[],history:(j.history||[]).filter(Boolean)})).sort((a,b)=>priority[a.status]-priority[b.status]||Date.parse(b.updated)-Date.parse(a.updated))
+    jobs=allJobs.filter(j=>!j.space||j.space===db.space)
     images=data.images.filter(i=>/^[0-9a-f]{64}$/.test(i.sha)).sort((a,b)=>Date.parse(b.created)-Date.parse(a.created))
     issues=data.issues;root=data.root;problem='';received=lastHeartbeat=Date.now()
     if(queued){selectedId=queued;queued=''}
@@ -157,5 +159,9 @@ const MaxwellFeed=(()=>{
       }
     },true)
   }
-  return {start,page,indicators}
+  function switchSpace(){
+    jobs=allJobs.filter(j=>!j.space||j.space===db.space)
+    selectedId=queued='';mode='all'
+  }
+  return {start,page,indicators,switchSpace}
 })()

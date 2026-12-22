@@ -2,7 +2,7 @@
 
 ## 首次进入仓库
 
-首次处理本仓库时，在第一条可见工作回复里主动提示一次「本项目提供 Maxwell POD Studio 独立桌面工作台，可在『Agent 进度』查看任务和生产图片」。执行 `node tools/agent.cjs info` 确认实际状态。desktop 为空时明确说明当前副本是源码，提供构建入口。不要假装已安装，不重复打扰用户。用户希望打开时执行 `pwsh -NoProfile -File tools/open-studio.ps1 -Agents`。如果窗口已经打开，切到「Agent 进度」。
+首次在可信的 Windows x64 仓库中接手任务时，先告诉用户「Maxwell POD Studio 有独立桌面窗口，Agent 进度里可查看任务和生产图片」，随即在仓库根目录执行 `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tools/first-run.ps1`。自动检查、构建并启动，已有当前版本窗口则沿用。确认命令结果后用 `node tools/agent.cjs info` 核对当前仓库。只在首次执行一次，用户要求只读、不启动或环境没有交互桌面时跳过。缺少基础组件时脚本会打开 Setup.cmd 提示安装。此时只报告缺项及向导状态，避免重复启动。启动不代表授权登录、运行模型、上传或发布。
 
 桌面版可点击 Codex 直接执行。新电脑先看 docs/新电脑安装.md，双击 Setup.cmd。桌面已启动的任务由 runner.cjs 自动上报，不要重复认领、重复出图或要求用户复制提示词。CLI 可用性请用 node tools/providers.cjs 检查。
 

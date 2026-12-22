@@ -1,14 +1,20 @@
 # Maxwell POD Studio
 
-**第一次在新电脑使用，请双击根目录 Setup.cmd。** 它会检查依赖、提示可选安装、完成本地测试和桌面构建。[新电脑安装、依赖和私人数据迁移](docs/新电脑安装.md) · [Agent 操作与故障处理](docs/Agent接入.md)
+**用 AI 打开克隆仓库**　支持项目指令、可执行本地命令的 Agent 首次接手后会帮你启动独立工作台。仅克隆文件不会自动执行。没有 Agent 时可双击 Setup.cmd 进入安装向导。[新电脑安装与迁移](docs/新电脑安装.md) · [Agent 操作与故障处理](docs/Agent接入.md)
 
 **桌面执行**　打开 Maxwell POD Studio → Agent 进度 → 新建任务。填写要求，选择是否附图，直接点 Codex 执行。可在回复上继续修改或使用方案制作一张商品图。已有白模可以复用。采用成图后进入商品与规格，配置 SKU，导出 Shopify 草稿。每次出图单独点击。Claude Code 可选，限无附件文字。
 
-**给接手的 Agent**　首次打开时提示有独立工作台。先读 [AGENTS.md](AGENTS.md) 和 [任务协议](docs/Agent接入.md)。运行 node tools/agent.cjs info 检查本目录的安装与任务。程序启动后使用本地 CLI 的独立会话，不需要把提示词复制到聊天框。
+**给接手的 Agent**　请读 [AGENTS.md](AGENTS.md) 与 [任务协议](docs/Agent接入.md)。首次在可信的 Windows x64 仓库中接手任务时，先告诉用户「Maxwell POD Studio 有独立桌面窗口，Agent 进度里可查看任务和生产图片」，随即在仓库根目录执行 `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tools/first-run.ps1`。自动检查、构建并启动，已有当前版本窗口则沿用。确认命令结果后用 `node tools/agent.cjs info` 核对当前仓库。只在首次执行一次，用户要求只读、不启动或环境没有交互桌面时跳过。缺少基础组件时脚本会打开 Setup.cmd 提示安装。此时只报告缺项及向导状态，避免重复启动。启动不代表授权登录、运行模型、上传或发布。
 
-作者 **Maxwell**　·　0.5.0　·　独立 POD 服装工作台原型
+作者 **Maxwell**　·　0.6.0　·　独立 POD 服装工作台原型
 
 [从版型到商品的完整工作流](docs/POD工作流.md)　/　[导出与验收](docs/导出与验收.md)
+
+## 工作流与独立菜单
+
+**A 素材库 → B 版型底图 → C 主题设计 → D 商品与规格 → E 批量导出**
+
+点击「菜单」可建立、切换、重命名工作区，自定义常用页面。参考库可接收单图、图片集合、商品 CSV、公开商品链接。选择内容后点「发散」，审核设计方向并建立草稿。商品标题、描述、颜色和尺码可分别采用参考资料、由 Agent 填写或手动留白。[操作与限制](docs/参考与属性.md)
 
 ## 美国主题与动态印字
 
@@ -20,7 +26,7 @@
 
 双击桌面快捷方式 **Maxwell POD Studio**，或把 Windows 便携包完整解压，运行 **Maxwell POD Studio.exe**。保留旁边的 app 目录与 WebView2 文件。当前适配 Windows x64，使用本机 Microsoft Edge WebView2 运行时，不需要先打开浏览器或启动服务。
 
-首次启动显示 MX-009 原图、保色底图和纯白白模。使用倍率滑块并在图上移动鼠标，可以同步对比细节。关闭后再次查看，请选中 MX-009 后点“原图与底图对比”。两版都是候选，需要核对后手动确认。
+含样本的私人版首次启动显示 MX-009 原图、保色底图和纯白白模。使用倍率滑块并在图上移动鼠标，可以同步对比细节。关闭后再次查看，请选中 MX-009 后点“原图与底图对比”。两版都是候选，需要核对后手动确认。
 
 桌面版数据在本机用户的 LocalAppData / maxwell / POD Studio / Profile，独立于浏览器版。备份和恢复仍在右上角本地工作区内。恢复是替换操作，不自动合并。
 开发构建用 PowerShell 7 运行 desktop/build.ps1。首次构建会从 Microsoft 的 NuGet 包获取 WebView2 SDK，检查文件校验值与签名。加 -PrivateImages 可读取本地样本与 MX-009 任务表，加 -Shortcut 写入当前 Windows 用户的桌面快捷方式。图片可在 04_成图 内另存，任务 CSV 保存在 03_出图任务，运行 工具/刷新图片清单.ps1 检查一一对应。私人数据不提交源码库。

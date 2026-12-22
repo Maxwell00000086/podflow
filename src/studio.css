@@ -434,3 +434,73 @@ nav .Maxwell-live:before{position:absolute;right:0;top:calc(50% - 17px)}
 #Maxwell-runform .Maxwell-pair{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
 #Maxwell-runform .Maxwell-field{min-width:0}
 @media(max-width:590px){#Maxwell-runform .Maxwell-pair{grid-template-columns:1fr}#Maxwell-submit{flex-basis:100%;justify-content:start}}
+/* Maxwell · primary workflow and the independent workspace menu */
+#nav{gap:clamp(6px,1vw,18px)}
+#nav>svg{color:#99a9c4}
+#nav button b{display:grid;place-items:center;font:650 12px/1 var(--Maxwell-data);background:#eef2fa;border:1px solid #e2e8f4;border-radius:7px;width:25px;height:25px;color:#627491}
+#nav button[aria-current] b{background:var(--Maxwell-blue);color:white;border-color:transparent}
+#Maxwell-dock{display:flex;gap:22px;max-width:1660px;padding:0 clamp(22px,3.6vw,64px);margin:auto;height:47px;min-height:0;border-top:1px solid #edf0f6;font-size:13px}
+#Maxwell-dock button{flex-direction:row;align-items:center;gap:7px;font-size:13px}
+#Maxwell-dock button span{max-width:15vw;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;color:var(--Maxwell-blue)}
+.Maxwell-links{display:flex;align-items:center;gap:14px;flex:1;min-width:0;overflow:auto;scrollbar-width:thin}
+.Maxwell-links button{padding:6px 10px;border-radius:6px}
+#Maxwell-dock .Maxwell-links [aria-current]{background:var(--Maxwell-pale)}
+#Maxwell-dock .Maxwell-links button:after{content:none}
+.Maxwell-spaceList{display:grid;gap:6px}
+.Maxwell-spaceList button,.Maxwell-menuGrid button{display:flex;text-align:left;align-items:center;gap:10px;padding:13px 16px;border-radius:9px;border:1px solid var(--Maxwell-line);overflow-wrap:anywhere}
+.Maxwell-spaceList button{justify-content:space-between}
+.Maxwell-spaceList small{display:block;color:var(--Maxwell-muted);margin-top:5px;font-weight:400}
+.Maxwell-spaceList button[aria-pressed=true],.Maxwell-menuGrid button:hover,.Maxwell-spaceList button:hover{background:var(--Maxwell-pale);color:var(--Maxwell-blue)}
+.Maxwell-menuGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.Maxwell-sources,.Maxwell-collectionbar{display:flex;gap:10px;align-items:center;margin:0 0 20px;flex-wrap:wrap}
+.Maxwell-sources>b{font-size:13px;color:var(--Maxwell-muted);margin-right:6px}
+.Maxwell-sources>span{flex:1}
+.Maxwell-sources button{font-weight:500}
+.Maxwell-collectionbar{border:1px solid #d8e3ff;background:#edf3ff;padding:14px 20px;border-radius:12px;justify-content:space-between}
+.Maxwell-collectionbar p{margin-top:2px}
+.Maxwell-referencegrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.Maxwell-referencegrid h2{flex-shrink:0}
+.Maxwell-refrow{display:grid;gap:9px;border-top:1px solid var(--Maxwell-line);padding:17px 0}
+.Maxwell-refrow small{color:var(--Maxwell-muted)}
+.Maxwell-refrow b{font-size:15px}
+.Maxwell-imageChoices{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}
+.Maxwell-imageChoices label{position:relative;display:grid;gap:6px;grid-template-rows:auto 1fr}
+.Maxwell-imageChoices img{border-radius:10px;aspect-ratio:1;object-fit:cover;width:100%;border:2px solid transparent}
+.Maxwell-imageChoices input{position:absolute;top:8px;left:10px;border-radius:4px;box-shadow:0 0 0 2px white}
+.Maxwell-imageChoices input:checked+img{border-color:var(--Maxwell-blue)}
+.Maxwell-attribute{display:grid;gap:7px;min-width:0}
+.Maxwell-attribute label{font-size:13px;font-weight:600}
+.Maxwell-attribute select{padding:4px 7px;font-size:12px;color:var(--Maxwell-blue);background:var(--Maxwell-bg);border-color:transparent}
+.Maxwell-attribute select:hover{border-color:#bcccf7}
+.Maxwell-attribute input,.Maxwell-attribute textarea{width:100%}
+#Maxwell-reviewfields pre,#Maxwell-ideas p{padding:8px 14px;background:var(--Maxwell-bg);margin:8px 0;border-radius:8px}
+@media(max-width:1120px){
+ #nav{gap:6px}
+ #nav button{gap:5px;font-size:13px}
+ #nav>svg{width:14px}
+ #Maxwell-dock{gap:12px}
+ .Maxwell-links{gap:5px}
+}
+@media(max-width:1020px){
+ .Maxwell-bar{flex-wrap:wrap;gap:0;padding-top:14px}
+ #nav{width:100%;order:3;justify-content:space-between;min-height:54px;margin-top:4px}
+ #Maxwell-dock button svg{display:block}
+}
+@media(max-width:850px){
+ #Maxwell-dock{justify-content:space-between;margin:0;width:100%}
+ #Maxwell-dock .Maxwell-links{display:none}
+ #Maxwell-dock button span{max-width:32vw}
+ .Maxwell-referencegrid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+ #Maxwell-dock{padding:0 15px}
+ #nav{gap:1px;min-height:63px}
+ #nav button{flex-direction:column;font-size:11px}
+ #nav button b{height:20px;width:20px;font-size:11px}
+ #nav>svg{width:11px}
+ .Maxwell-sources>b,.Maxwell-sources>span{display:none}
+ .Maxwell-menuGrid button{padding:10px 6px;font-size:13px;gap:6px}
+ .Maxwell-sources{gap:6px}
+ .Maxwell-sources button{font-size:12px;padding:5px 8px}
+ .Maxwell-collectionbar{padding:13px}
+}

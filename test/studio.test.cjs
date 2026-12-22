@@ -53,7 +53,8 @@ test('多余视图不增 SKU，印花稿与未选图不进入 Shopify',()=>{
  const rows=P.shopify(db,[p])
  assert.equal(rows.length,4);assert.equal(rows[3][4],'');assert.equal(rows[3][11],3)
  assert.doesNotMatch(P.csv(rows,false),/pending|private/)
- assert.match(P.skuRows([p])[2].at(-1),/A004/)
+ const sku=P.skuRows([p])
+ assert.match(sku[2][sku[0].indexOf('图稿文件名（待核工艺）')],/A004/)
  assert.equal(P.manifest(db,[p]).length,6)
 })
 test('多 SPU 数据独立；禁止重复商品或空批次',()=>{
@@ -84,4 +85,17 @@ test('任务包 ZIP 支持 UTF-8 文件名与二进制，拒绝路径穿越和�
  assert.equal(bytes.readUInt32LE(0),0x04034b50)
  assert.equal(bytes.readUInt32LE(14),0xcbf43926)
  assert.equal(bytes.readUInt16LE(bytes.length-12),2)
+})
+test('Shopify 商品首行写入描述，保护文本，SKU 表保留描述和图稿列',()=>{
+ const {p,db}=init()
+ p.description='A & B\n<sample>'
+ const rows=P.shopify(db,[p]),idx=rows[0].indexOf('Description')
+ assert.equal(rows[1][idx],'<p>A &amp; B<br>&lt;sample&gt;</p>')
+ assert.ok(rows.slice(2).every(r=>r[idx]===''))
+ assert.equal(P.skuRows([p])[1].at(-1),p.description)
+})
+test('Maxwell 独立工作区新商品不会与本机其他工作区 SPU 冲突',()=>{
+ const {p,r}=init()
+ const data={refs:[r],products:[],others:[{refs:[],products:[p]}]}
+ assert.equal(P.newProduct(data,r,'Other','').id,'MX-009-D002')
 })

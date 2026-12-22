@@ -20,7 +20,7 @@ sealed partial class MaxwellBridge {
     }
     throw new FileNotFoundException("缺少 Node.js，请运行 Setup.cmd 并重启工作台。");
   }
-  string InvokeRunner(string message){
+  string InvokeRunner(string message,bool web){
     var file=Local("tools/runner.cjs");
     if(!File.Exists(file))throw new FileNotFoundException("缺少 tools/runner.cjs，请确认仓库完整。");
     var info=new ProcessStartInfo(Node(),"\""+file+"\""){
@@ -37,11 +37,12 @@ sealed partial class MaxwellBridge {
       p.WaitForExit();
       errors.Wait();
       var reply=output.Result.Trim();
-      if(reply.Length==0||reply.Length>8192)throw new Exception("Unexpected runner reply");
+      if(reply.Length==0||reply.Length>(web?18*1024*1024:8192))throw new Exception("Unexpected runner reply");
       return reply;
     }
   }
   async void RunStep(Request request){
+    bool web=request.op=="webref"||request.op=="webimage";
     bool probe=request.op=="detect",start=request.op=="execute"||request.op=="recover";
     if(probe&&detecting)return;
     if(start&&starting){
@@ -51,12 +52,12 @@ sealed partial class MaxwellBridge {
     if(probe)detecting=true;
     if(start)starting=true;
     try{
-      var reply=await Task.Run(()=>InvokeRunner(wire.Serialize(request)));
+      var reply=await Task.Run(()=>InvokeRunner(wire.Serialize(request),web));
       core.PostWebMessageAsJson(reply);
-      if(!probe)Snapshot(true);
+      if(!probe&&!web)Snapshot(true);
     }catch(Exception ex){
       var msg=ex is FileNotFoundException?ex.Message:"无法启动本地执行器。请检查 Node.js 版本、目录权限和工具文件。";
-      try{core.PostWebMessageAsJson(json.Serialize(new{type="runIssue",message=msg}));}catch{}
+      try{core.PostWebMessageAsJson(json.Serialize(new{type=web?"webdata":"runIssue",token=request.token,message=msg}));}catch{}
     }finally{
       if(probe)detecting=false;
       if(start)starting=false;

@@ -23,7 +23,11 @@ static class MaxwellCheck {
       await Wait(core,"document.querySelector('dialog [data-action=\"approveBlank\"]')");
       await core.ExecuteScriptAsync("document.querySelector('dialog [data-action=\"approveBlank\"]').click()");
     }
-    await core.ExecuteScriptAsync("document.querySelector('nav button[data-go=\"6\"]').click()");
+    await Wait(core,"document.querySelectorAll('#nav button').length===5 && document.querySelectorAll('#nav > svg').length===4");
+    // Maxwell · exercise the real bridge and the refused URL path without requesting any site.
+    await core.ExecuteScriptAsync("document.querySelector('.Maxwell-brand').click();document.querySelector('[data-library=link]').click();var webForm=document.querySelector('#Maxwell-webform');webForm.elements.url.value='https://localhost/';webForm.requestSubmit()");
+    await Wait(core,"document.querySelector('#Maxwell-webform p[role]')?.textContent.includes('HTTPS')");
+    await core.ExecuteScriptAsync("document.querySelector('dialog').close();document.querySelector('nav button[data-go=\"6\"]').click()");
     await Wait(core,"document.querySelector('.Maxwell-origin')?.innerText.includes('sandbox')");
     if(seeded){
       await Wait(core,"document.querySelectorAll('.Maxwell-shot img').length>=3 && [...document.querySelectorAll('.Maxwell-shot img')].slice(0,3).every(x=>x.naturalWidth>0)");
@@ -44,6 +48,10 @@ static class MaxwellCheck {
       await Wait(core,"document.getElementById('Maxwell-approve')");
       await core.ExecuteScriptAsync("document.getElementById('Maxwell-approve').click()");
       await Wait(core,"document.querySelector('#productform')&&document.querySelector('.Maxwell-media img')?.naturalWidth>0");
+      await Wait(core,"document.querySelectorAll('#productform [data-origin]').length===4");
+      await core.ExecuteScriptAsync("document.querySelector('[data-run=fromDraft]').click()");
+      await Wait(core,"document.querySelector('#Maxwell-runform [name=source]')?.value==='MX-009-B002'&&document.querySelector('#Maxwell-runform [name=stage]')?.value==='design'");
+      await core.ExecuteScriptAsync("document.querySelector('dialog').close()");
       await core.ExecuteScriptAsync("document.querySelector('nav button[data-go=\"6\"]').click()");
     }
     if(File.Exists(Path.Combine(home,"live-text.txt"))){

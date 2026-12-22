@@ -117,7 +117,7 @@ function variant(t,used,base){
   }
   throw Error('本主题的推荐组合已用完。请自行调整图案、排版或配色。')
 }
-const api={catalog,layouts,palettes,find,recipe,keys,resolve,master,full,valid,cached,variant,concepts}
+const api={parse,catalog,layouts,palettes,find,recipe,keys,resolve,master,full,valid,cached,variant,concepts}
 if(typeof module!=='undefined')module.exports=api
 else root.US=api
 })(globalThis)
