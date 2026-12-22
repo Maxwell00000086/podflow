@@ -504,3 +504,33 @@ nav .Maxwell-live:before{position:absolute;right:0;top:calc(50% - 17px)}
  .Maxwell-sources button{font-size:12px;padding:5px 8px}
  .Maxwell-collectionbar{padding:13px}
 }
+/* Maxwell · production progress belongs to a single product */
+.Maxwell-panels,.Maxwell-timeline{padding:15px 17px;background:white;border:1px solid var(--Maxwell-line);border-radius:12px}
+.Maxwell-panels{margin-top:14px;background:#f5f8ff}
+.Maxwell-panels p{margin-top:7px}
+.Maxwell-ship{display:grid;gap:10px}
+.Maxwell-ship h3{margin-top:10px}
+.Maxwell-ship .Maxwell-btn{white-space:normal}
+.Maxwell-match{padding:10px 12px;border-left:3px solid var(--Maxwell-blue);background:var(--Maxwell-bg);overflow-wrap:anywhere}
+.Maxwell-match small{white-space:pre-line}
+#Maxwell-scope{max-width:min(380px,65vw)}
+.Maxwell-timeline{margin-bottom:18px}
+.Maxwell-timeline>div:last-child{margin-top:10px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.Maxwell-timeline button{padding:9px 4px;background:var(--Maxwell-bg);font-size:13px;border:1px solid transparent;border-radius:7px}
+.Maxwell-timeline button:hover{border-color:var(--Maxwell-blue)}
+.Maxwell-timeline button small{display:block;font-size:12px;font-weight:400;margin-top:4px}
+.Maxwell-timeline [data-phase=done]{background:#e8f7f1;color:var(--Maxwell-green)}
+.Maxwell-compareNote{font-size:12px;color:var(--Maxwell-muted)}
+@media(max-width:950px){.Maxwell-timeline>div:last-child{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:560px){.Maxwell-timeline>div:last-child{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Maxwell · approved and candidate photography, never the rejected revision. */
+.Maxwell-samplegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:12px;margin-top:14px}
+.Maxwell-samplegrid button{display:grid;gap:9px;padding:0;cursor:zoom-in;text-align:left}
+.Maxwell-samplegrid img{width:100%;max-height:510px;object-fit:contain;background:#f6f6f5;border-radius:9px}
+.Maxwell-samplegrid small{font-size:12px;color:#596459}
+
+.Maxwell-panelReview{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.Maxwell-panelReview>div{min-width:0;font-size:13px;color:#516079}
+.Maxwell-panelReview img{display:block;width:100%;height:auto;margin-top:7px;border-radius:8px}
+@media(max-width:620px){.Maxwell-panelReview{gap:6px}}

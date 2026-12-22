@@ -4,7 +4,7 @@ param([switch]$NoLaunch)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if($env:OS -ne 'Windows_NT'){throw 'Maxwell 独立工作台需要 Windows x64。离线预览可打开 index.html。'}
-$exe=Join-Path $root 'dist\Maxwell-0.6\Maxwell POD Studio.exe'
+$exe=Join-Path $root 'dist\Maxwell-0.7\Maxwell POD Studio.exe'
 $portable=Join-Path $root 'Maxwell POD Studio.exe'
 if(Test-Path -LiteralPath $portable -PathType Leaf){$exe=$portable}
 $folder=Split-Path $exe -Parent

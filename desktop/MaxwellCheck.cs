@@ -29,12 +29,7 @@ static class MaxwellCheck {
     await Wait(core,"document.querySelector('#Maxwell-webform p[role]')?.textContent.includes('HTTPS')");
     await core.ExecuteScriptAsync("document.querySelector('dialog').close();document.querySelector('nav button[data-go=\"6\"]').click()");
     await Wait(core,"document.querySelector('.Maxwell-origin')?.innerText.includes('sandbox')");
-    if(seeded){
-      await Wait(core,"document.querySelectorAll('.Maxwell-shot img').length>=3 && [...document.querySelectorAll('.Maxwell-shot img')].slice(0,3).every(x=>x.naturalWidth>0)");
-      await core.ExecuteScriptAsync("document.querySelector('.Maxwell-shot').click()");
-      await Wait(core,"document.querySelector('.Maxwell-detail img')?.naturalWidth>0");
-      await core.ExecuteScriptAsync("document.querySelector('dialog').close()");
-    }
+    await Wait(core,"document.querySelectorAll('.Maxwell-shot,.Maxwell-task').length===0");
     await core.ExecuteScriptAsync("document.querySelector('[data-mx=\"new\"]').click();var form=document.querySelector('#Maxwell-runform');form.elements.title.value='Desktop handoff';form.elements.brief.value='Test progress only';form.querySelector('[data-run=\"queue\"]').click()");
     await Wait(core,"document.querySelector('.Maxwell-events code')?.textContent.startsWith('brief-')");
     File.WriteAllText(Path.Combine(home,"ready.txt"),"ready");

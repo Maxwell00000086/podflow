@@ -9,7 +9,10 @@ const base=path.join(root,'04_成图','MX-009')
 const getFile=name=>path.join(base,'MX-009-'+name+'.png')
 const id='qa-return'
 const folder=path.join(root,'.maxwell','jobs')
-const job={id,schema:1,title:'QA local replay',status:'queued',total:1,done:0,images:[],history:[],brief:'Fixture replay only'}
+const index=path.join(root,'.maxwell','flows','main','MX-009')
+fs.mkdirSync(index,{recursive:true})
+fs.writeFileSync(path.join(index,id+'.job'),'')
+const job={id,space:'main',context:'MX-009',schema:1,title:'QA local replay',status:'queued',total:1,done:0,images:[],history:[],brief:'Fixture replay only'}
 fs.writeFileSync(path.join(folder,id+'.json'),JSON.stringify(job),{flag:'wx'})
 const input='data:image/png;base64,'+fs.readFileSync(getFile('B002')).toString('base64')
 executeJob(root,{id,op:'execute',stage:'design',provider:'codex',source:'MX-009-B002',input},{

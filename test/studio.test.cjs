@@ -99,3 +99,11 @@ test('Maxwell 独立工作区新商品不会与本机其他工作区 SPU 冲突'
  const data={refs:[r],products:[],others:[{refs:[],products:[p]}]}
  assert.equal(P.newProduct(data,r,'Other','').id,'MX-009-D002')
 })
+
+test('Maxwell 上架与草稿 CSV 仅切换首行状态，缺主图链接阻止导出',()=>{
+ const {db,p}=init()
+ assert.deepEqual(P.shopify(db,[p],true)[1].slice(2,4),['true','active'])
+ assert.deepEqual(P.shopify(db,[p])[1].slice(2,4),['false','draft'])
+ p.media[0].url=''
+ assert.throws(()=>P.shopify(db,[p],true),/直链/)
+})

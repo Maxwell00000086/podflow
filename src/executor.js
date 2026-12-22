@@ -40,6 +40,7 @@ const MaxwellRuns=(()=>{
     if(!j.provider&&!cmd)return ''
     return `<section class="Maxwell-result"><div class="Maxwell-between"><h3>${title} · ${esc(j.title)}</h3>${origin}</div>
       <p>${esc(j.note)}</p>${text}
+      ${j.stage==='design'&&output?'<p>采用前放大检查双臂、腋下阴影、袖口和衣身边界。出现粘连、文字错误或漏染，请调整后重做。</p>':''}
       ${j.parent?`<p>上一步 · ${esc(j.parent)}</p>`:''}
       ${cmd||actions?`<div class="Maxwell-row">${cmd}${actions}</div>`:''}</section>`
   }
@@ -97,7 +98,15 @@ const MaxwellRuns=(()=>{
     if(!title||!note)return noteEmpty()
     if(provider!=='queue'&&!f.reportValidity())return
     lastError='';inFlight=true;choices()
-    const meta={spu:chose.spu,color:chose.color,purpose:chose.purpose,ticket:chose.ticket,space:db.space}
+    if(!chose.id&&!chose.spu&&!chose.target){
+      if(src&&state.ref!==src.r.id)selectRef(src.r.id)
+      if(stage==='blank'||chose.purpose==='ideas')state.prod=''
+    }
+    const current=product()
+    const taskSpu=chose.spu||chose.target?.id||(stage==='design'&&src?.b?.id!==current?.bid?'':current?.id||'')
+    if(!taskSpu)state.prod=''
+    MaxwellFeed.sync()
+    const meta={context:state.ref||'',spu:taskSpu,color:chose.color,purpose:chose.purpose,ticket:chose.ticket,space:db.space}
     if(chose.target){
       chose.target.request={ticket:chose.ticket,before:chose.before}
       save()
@@ -120,7 +129,7 @@ const MaxwellRuns=(()=>{
     const bound=j.spu&&db.products.find(p=>p.id===j.spu&&p.ref===src.r.id&&p.bid===src.b?.id)
     if(j.spu&&!bound)throw Error('原商品或底图已经变化，请回到原工作区。')
     if(!base&&!src.b?.ok)throw Error('请先核实所用底图。')
-    pop(base?'采用这张底图':'转入商品与规格',`${pic(file,item.role,'Maxwell-reviewpic')}
+    pop(base?'采用这张底图':'转入商品与规格',`${pic(file,item.role,'Maxwell-reviewpic')}${file.w!==src.file.w||file.h!==src.file.h?`<p class="Maxwell-alert">尺寸与底图不同 · ${size(src.file)} → ${size(file)}。请核查裁切和轮廓。</p>`:''}
       <p>${base?'采用后会保留旧底图，并使用这一版继续主题设计。':bound?'将这张图作为 '+esc(bound.id)+' 的候选图，保留原属性与已选商品图。':'为这张图新建商品草稿，随后填写颜色、尺码和价格。不会自动发布。'}</p>
       <button class="Maxwell-btn Maxwell-primary" id="Maxwell-approve">我已核对，确认采用</button>`)
     $('#Maxwell-approve').onclick=()=>{
@@ -155,7 +164,7 @@ const MaxwellRuns=(()=>{
     }
   }
   function draftInput(j){
-    if(!j.spu)return {}
+    if(!j.spu||j.stage!=='design')return {}
     const p=db.products.find(x=>x.id===j.spu)
     if(!p)throw Error('未找到对应商品，请回到原工作区。')
     return {spu:p.id,source:p.ref+'-'+p.bid,art:p.art,stage:'design',color:j.color}
@@ -182,7 +191,8 @@ const MaxwellRuns=(()=>{
         const group=US.resolve(s.c,s.csv)[s.index]
         if(!group)throw Error('请先核对本条变量。')
         const c={...s.c,idea:group.idea,notes:group.notes}
-        return compose({stage:'design',source:ref().id+'-'+b.id,title:US.find(c.id).title+' · '+ref().name,brief:US.full(c,group.lines,ref(),b,!!s.art),art:s.art})
+        const p=saveDesign()
+        return compose({stage:'design',spu:p.id,source:ref().id+'-'+b.id,title:US.find(c.id).title+' · '+ref().name,brief:US.full(c,group.lines,ref(),b,!!s.art),art:s.art})
       }
       case 'reviewfields':return MaxwellSources.review(j)
       case 'reviewideas':return MaxwellSources.ideas(j)

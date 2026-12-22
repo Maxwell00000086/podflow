@@ -2,6 +2,7 @@
 (function(root){
 'use strict'
 const catalog=typeof module==='undefined'?root.US_CATALOG:require('./catalog.js')
+const dye=typeof module==='undefined'?root.MaxwellDye:require('./dye.js')
 const layouts=['校队弧字','斜体竞速','复古徽章','怀旧衬线','极简大字']
 const palettes=[
  ['球场红蓝','#112d57','#ce2d39'],['松绿金黄','#194a40','#dc9c35'],
@@ -13,7 +14,7 @@ const palettes=[
 const find=id=>catalog.find(x=>x.id===id)
 function recipe(t,n=0){
   const ink=(t.ink+n)%palettes.length
-  return {id:t.id,idea:t.ideas[n%2],layout:(t.layout+n)%layouts.length,ink,notes:'',
+  return {id:t.id,scene:n%dye.routes.length,coverage:'full',negative:'',idea:t.ideas[n%2],layout:(t.layout+n)%layouts.length,ink,notes:'',
     lines:t.fields.map(f=>'{'+f+'}'),cx:46,cy:37,width:42}
 }
 function keys(c){
@@ -66,7 +67,7 @@ function resolve(c,text){
     const lines=c.lines.map(expand)
     const idea=expand(c.idea),notes=expand(c.notes)
     if(lines.some(l=>Array.from(l).length>48))throw Error('第 '+(i+2)+' 行单行印字超过 48 字，请缩短。')
-    if(!lines.some(Boolean))throw Error('需要一行印字。')
+    if(!lines.some(Boolean)&&c.coverage!=='full')throw Error('需要一行印字。')
     const hash=JSON.stringify([lines,idea,notes])
     if(!byText.has(hash)){
       const g={lines,idea,notes,orders:[],key:'P'+String(groups.length+1).padStart(3,'0')}
@@ -77,7 +78,7 @@ function resolve(c,text){
   return groups
 }
 function valid(c){
-  return !!c&&!!find(c.id)&&typeof c.idea==='string'&&typeof c.notes==='string'&&
+  return !!c&&(c.negative===undefined||typeof c.negative==='string'&&c.negative.length<=500)&&!!find(c.id)&&(c.scene===undefined||Number.isInteger(c.scene)&&!!dye.routes[c.scene])&&(c.coverage===undefined||['full','local'].includes(c.coverage))&&typeof c.idea==='string'&&typeof c.notes==='string'&&
     Number.isInteger(c.layout)&&!!layouts[c.layout]&&Number.isInteger(c.ink)&&!!palettes[c.ink]&&
     Array.isArray(c.lines)&&c.lines.length===3&&c.lines.every(x=>typeof x==='string')&&
     [c.cx,c.cy,c.width].every(x=>Number.isFinite(x)&&x>=0&&x<=100)&&c.width>=10&&c.width<=70
@@ -100,6 +101,10 @@ function master(c){
 }
 function full(c,lines,r,b,art=false){
   const [name,ink,accent]=palettes[c.ink]
+  if(c.coverage!=='local'){
+    const t=find(c.id)
+    return dye.full({r,b,theme:t.en,group:t.group,idea:c.idea,notes:c.notes,negative:c.negative,scene:c.scene,lines,layout:layouts[c.layout],art,color:name+' '+ink+' / '+accent})
+  }
   return ['以附件 '+r.id+'-'+b.id+' 作为唯一服装底图，局部贴印 '+find(c.id).en+' 主题。',
     '锁定 '+(b.keep||r.keep)+'，保留底布颜色、光影、轮廓、接缝、袖带和背景。只替换指定区域的设计。',
     art?'使用随附的原创透明图案，不改画、不加其他标志。':'原创图案方向：'+c.idea+'。不复制真实队徽、校徽或品牌标志。',

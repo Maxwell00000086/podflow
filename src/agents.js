@@ -8,11 +8,26 @@ const MaxwellFeed=(()=>{
   const date=x=>Number.isFinite(Date.parse(x))?clock.format(new Date(x)):'时间未知'
   const media=i=>'https://media.maxwell.invalid/Maxwell-media/'+i.sha
   const photo=(i,lazy=true)=>`<img ${lazy?'loading="lazy"':''} src="${media(i)}" alt="${esc(i.role)} · ${esc(i.id)}">`
-  let allJobs=[],jobs=[],images=[],issues=[],root='',selectedId='',mode='all',received=0,problem='',lastHeartbeat=0
+  let lastFlow='',jobs=[],images=[],issues=[],root='',selectedId='',mode='all',received=0,problem='',lastHeartbeat=0
   let queued=''
   const active=()=>jobs.find(j=>j.id===selectedId)||jobs[0]
   function request(op='poll',extra={}){
-    if(native)native.postMessage({op,...extra})
+    if(native){
+      const {ref:context,...rest}=scope()
+      native.postMessage({op,context,...rest,...extra})
+    }
+  }
+  const scope=()=>MaxwellFlow.scope(db,product(),ref())
+  function sync(){
+    if(!native)return
+    const key=JSON.stringify(scope())
+    if(lastFlow===key)return
+    lastFlow=key;images=[];jobs=[];issues=[];selectedId=queued='';mode='all';problem='';received=0
+    request('refresh')
+  }
+  function picker(){
+    const values=[...db.products.map(p=>[p.id,p.id+' · '+(p.title||p.theme)]),...db.refs.map(r=>[r.id,r.id+' · '+r.name+' / 版型任务'])]
+    return values.length?`<select id="Maxwell-scope" aria-label="当前商品或版型">${opts(values,product()?.id||ref()?.id)}</select>`:''
   }
   function stamp(j){
     const delayed=j.status==='running'&&Date.now()-Date.parse(j.updated)>15*60*1000
@@ -44,7 +59,7 @@ const MaxwellFeed=(()=>{
     const visible=mode==='all'?images:current
     const missing=ids.filter(id=>!images.some(i=>i.id===id))
     return `<div class="Maxwell-between Maxwell-albumhead"><h2>生产图片</h2>
-      <div class="Maxwell-toggle"><button data-mx="all" aria-pressed="${mode==='all'}" class="${mode==='all'?'Maxwell-current':''}">全部 ${images.length}</button>
+      <div class="Maxwell-toggle"><button data-mx="all" aria-pressed="${mode==='all'}" class="${mode==='all'?'Maxwell-current':''}">本流程 ${images.length}</button>
       <button data-mx="job" aria-pressed="${mode==='job'}" class="${mode==='job'?'Maxwell-current':''}" ${j?'':'disabled'}>本任务 ${current.length}</button></div></div>
       ${missing.length?`<p class="Maxwell-alert">清单暂缺 ${esc(missing.join(' / '))}</p>`:''}
       ${visible.length?`<div class="Maxwell-photos">${visible.map(i=>`<button class="Maxwell-shot" data-mx="view" data-key="${esc(i.id)}">
@@ -52,14 +67,15 @@ const MaxwellFeed=(()=>{
         <strong>${esc(i.role||i.id)}</strong><code>${esc(i.id)}</code>
         <span class="Maxwell-info">${esc(i.review||'未记录审核状态')}</span>
       </button>`).join('')}</div>`:
-      `<div class="Maxwell-place">${ic('image',32)}<h3>${mode==='job'?'这项任务还没有关联图片':'暂时没有生产图片'}</h3><p>${mode==='job'?'有图后，执行者可以按图片编号关联到这项任务。':'将成图与任务 CSV 核对后，运行项目的刷新图片清单脚本。'}</p></div>`}
-      <footer class="Maxwell-shelf">${ic('check',15)} ${mode==='all'?'含历史底图和测试图，按生成时间排列':'只显示执行者明确关联的图片'} · 点击可查看原图和审核状态</footer>`
+      `<div class="Maxwell-place">${ic('image',32)}<h3>${mode==='job'?'这项任务还没有关联图片':'暂时没有生产图片'}</h3><p>${mode==='job'?'有图后，执行者可以按图片编号关联到这项任务。':'当前商品有成图后，将在这里显示。'}</p></div>`}
+      <footer class="Maxwell-shelf">${ic('check',15)} ${mode==='all'?'仅含当前流程关联的图片':'只显示执行者明确关联的图片'} · 点击可查看原图和审核状态</footer>`
   }
   function page(){
-    const heading=head('Agent 进度',native?'查看本地任务与生产图片，进度由 Codex 或其他 Agent 回报。':'独立桌面版可追踪 Agent 任务。',native?
-      `<span id="Maxwell-sync"></span><button data-mx="refresh" class="Maxwell-btn">${ic('refresh',16)}刷新</button><button data-mx="new" class="Maxwell-btn Maxwell-primary">${ic('plus',17)}新建任务</button>`:'')
+    sync()
+    const heading=head('Agent 进度',native?'只显示当前商品或版型的任务。切换后可查看其他商品。':'独立桌面版可追踪 Agent 任务。',native?
+      `${picker()}<span id="Maxwell-sync"></span><button data-mx="refresh" class="Maxwell-btn">${ic('refresh',16)}刷新</button><button data-mx="new" class="Maxwell-btn Maxwell-primary">${ic('plus',17)}新建任务</button>`:'')
     if(!native)return heading+empty('请打开 Maxwell POD Studio 桌面版','浏览器不能直接读取仓库。请使用桌面快捷方式，或在仓库中运行 npm run desktop -- -Agents。')
-    return heading+`<div id="Maxwell-handoff">${body()}</div>`
+    return heading+MaxwellDispatch.timeline(product())+`<div id="Maxwell-handoff">${body()}</div>`
   }
   function body(){
     return `${MaxwellRuns.systemBar()}${problem||issues.length?`<p class="Maxwell-alert" role="alert">${esc(problem||issues.join(' · '))}</p>`:''}
@@ -88,6 +104,7 @@ const MaxwellFeed=(()=>{
     indicators()
   }
   function receive({data}){
+    if(data.type==='shopfiles'){MaxwellDispatch.receive(data);return}
     if(data.type==='webdata'){MaxwellSources.received(data).catch(error);return}
     MaxwellRuns.feedback(data)
     if(data.type==='environment'||data.type==='runIssue'||data.type==='settled'){update();return}
@@ -102,9 +119,11 @@ const MaxwellFeed=(()=>{
     }
     if(data.type!=='snapshot')return
     const priority={running:0,blocked:1,queued:2,failed:3,done:4}
-    allJobs=data.jobs.filter(j=>Object.hasOwn(labels,j.status)).map(j=>({...j,images:j.images||[],history:(j.history||[]).filter(Boolean)})).sort((a,b)=>priority[a.status]-priority[b.status]||Date.parse(b.updated)-Date.parse(a.updated))
-    jobs=allJobs.filter(j=>!j.space||j.space===db.space)
-    images=data.images.filter(i=>/^[0-9a-f]{64}$/.test(i.sha)).sort((a,b)=>Date.parse(b.created)-Date.parse(a.created))
+    const filter=scope()
+    if(data.flow&&data.flow!=='.maxwell/flows/'+filter.space+'/'+(filter.spu||filter.ref||'inbox'))return
+    jobs=data.jobs.filter(j=>Object.hasOwn(labels,j.status)&&MaxwellFlow.matches(j,filter)).map(j=>({...j,images:j.images||[],history:(j.history||[]).filter(Boolean)})).sort((a,b)=>priority[a.status]-priority[b.status]||Date.parse(b.updated)-Date.parse(a.updated))
+    const visible=new Set(jobs.flatMap(j=>j.images))
+    images=data.images.filter(i=>visible.has(i.id)&&/^[0-9a-f]{64}$/.test(i.sha)).sort((a,b)=>Date.parse(b.created)-Date.parse(a.created))
     issues=data.issues;root=data.root;problem='';received=lastHeartbeat=Date.now()
     if(queued){selectedId=queued;queued=''}
     if(!jobs.some(j=>j.id===selectedId))selectedId=''
@@ -130,7 +149,12 @@ const MaxwellFeed=(()=>{
     if(!native)return
     native.addEventListener('message',receive)
     MaxwellRuns.init()
-    request('refresh')
+    sync()
+    document.addEventListener('change',e=>{
+      if(e.target.id!=='Maxwell-scope')return
+      const x=e.target.value,p=db.products.find(p=>p.id===x)
+      selectRef(p?.ref||x);state.prod=p?.id||'';render()
+    })
     setInterval(()=>{
       if(document.hidden)return
       request()
@@ -160,8 +184,7 @@ const MaxwellFeed=(()=>{
     },true)
   }
   function switchSpace(){
-    jobs=allJobs.filter(j=>!j.space||j.space===db.space)
-    selectedId=queued='';mode='all'
+    lastFlow='';sync()
   }
-  return {start,page,indicators,switchSpace}
+  return {start,page,indicators,switchSpace,sync}
 })()

@@ -1,8 +1,8 @@
 {
   "name": "maxwell-pod-studio",
   "author": "Maxwell",
-  "version": "0.6.0",
-  "description": "Independent, local-first POD workflow and Shopify draft CSV studio.",
+  "version": "0.7.0",
+  "description": "Independent, local-first POD workflow and Shopify CSV studio.",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {

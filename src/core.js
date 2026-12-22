@@ -15,6 +15,10 @@ function blankPrompt(r){
   ].filter(Boolean).join('\n')
 }
 function designPrompt(r,p,b,color=''){
+  if(b&&p.coverage!=='local'){
+    const dye=typeof module==='undefined'?root.MaxwellDye:require('./dye.js')
+    return dye.full({r,b,theme:p.theme,idea:p.brief,color,scene:p.scene,art:!!p.art})
+  }
   return [
     '请以所附已清理的版型底图为唯一服装结构依据，制作一张 POD 服装展示图。主题「'+p.theme+'」。',
     '设计要求：'+p.brief,
@@ -61,7 +65,7 @@ function linkOK(link){
       !/^([0-9]+\.){3}[0-9]+$/.test(h)&&u.pathname.length>1&&!u.pathname.endsWith('/')&&!/_(small|thumb|medium)\.[^./]+$/i.test(u.pathname)
   } catch { return false }
 }
-const sales=p=>p.media.filter(m=>m.ok&&m.role!=='印花稿')
+const sales=p=>p.media.filter(m=>m.ok&&!m.rejected&&m.role!=='印花稿')
 const match=(m,c)=>m.color===c
 function issues(db,p){
   const errs=[]
@@ -87,7 +91,7 @@ function issues(db,p){
   return errs
 }
 const headers=['Title','URL handle','Published on online store','Status','SKU','Option1 name','Option1 value','Option2 name','Option2 value','Price','Product image URL','Image position','Image alt text','Variant image URL','Description']
-function shopify(db,products){
+function shopify(db,products,live=false){
   if(!products.length)throw Error('请选择商品。')
   const rows=[headers], used=new Set()
   for(const p of products){
@@ -100,7 +104,7 @@ function shopify(db,products){
       const v=vs[i],m=ms[i]
       if(v&&used.has(v.sku))throw Error('重复 SKU')
       if(v)used.add(v.sku)
-      rows.push([i?'':p.title.trim(),p.id.toLowerCase(),i?'':'false',i?'':'draft',
+      rows.push([i?'':p.title.trim(),p.id.toLowerCase(),i?'':live?'true':'false',i?'':live?'active':'draft',
         v?.sku||'',v?'Color':'',v?.c.label||'',v?'Size':'',v?.s.label||'',v?p.price:'',
         m?.url||'',m?i+1:'',m?.alt||'',v?ms.find(x=>x.role==='主图'&&match(x,v.c.code)).url:'',
         i||!p.description?.trim()?'':'<p>'+p.description.trim().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replace(/\r?\n/g,'<br>')+'</p>'])
@@ -127,7 +131,7 @@ function manifest(db,ps){
   const rows=[['SPU','素材','底图版本','主题','素材编号','用途','颜色代码','状态','本地文件名','像素','外链','图片描述','工具','记录时间','提示词记录','提示词内容','源文件名','展示顺序','部位或备注']]
   for(const p of ps)for(const m of p.media){
     const pos=sales(p).indexOf(m)
-    rows.push([p.id,p.ref,p.bid,p.theme,m.id,m.role,m.color,m.ok?'选用':'候选',mediaName(p,m),m.file.w+'×'+m.file.h,m.url,m.alt,m.tool,m.time,m.exact?'实际':'计划',m.prompt,m.file.name,pos>=0?pos+1:'',m.place||''])
+    rows.push([p.id,p.ref,p.bid,p.theme,m.id,m.role,m.color,m.rejected?'退回':m.ok?'选用':'候选',mediaName(p,m),m.file.w+'×'+m.file.h,m.url,m.alt,m.tool,m.time,m.exact?'实际':'计划',m.prompt,m.file.name,pos>=0?pos+1:'',m.place||''])
   }
   return rows
 }
@@ -135,7 +139,7 @@ function skuRows(ps){
   const rows=[['SPU','商品标题','SKU','颜色','尺码','售价','供应商款号','主图文件名','图稿文件名（待核工艺）','商品描述']]
   for(const p of ps)for(const v of variants(p)){
     const m=sales(p).find(m=>m.role==='主图'&&match(m,v.c.code))
-    rows.push([p.id,p.title,v.sku,v.c.label,v.s.label,p.price,p.supplier,m?mediaName(p,m):'',p.media.filter(m=>m.role==='印花稿'&&m.ok&&(!m.color||match(m,v.c.code))).map(m=>mediaName(p,m)).join(' | '),p.description||''])
+    rows.push([p.id,p.title,v.sku,v.c.label,v.s.label,p.price,p.supplier,m?mediaName(p,m):'',p.media.filter(m=>m.role==='印花稿'&&m.ok&&!m.rejected&&(!m.color||match(m,v.c.code))).map(m=>mediaName(p,m)).join(' | '),p.description||''])
   }
   return rows
 }

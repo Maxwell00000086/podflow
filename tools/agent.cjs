@@ -52,24 +52,35 @@ function verified(root,id){
   check(fs.statSync(img).isFile()&&crypto.createHash('sha256').update(fs.readFileSync(img)).digest('hex')===String(entry.sha).toLowerCase(),'图片已变更，请重新核验清单')
   return entry
 }
-function info(root){
-  const folder=filesAt(root,['.maxwell','jobs']), jobs=[], problems=[]
-  for(const f of fs.existsSync(folder)?fs.readdirSync(folder):[]){
-    if(!/^[\w-]+\.json$/.test(f))continue
-    try{
-      const {id,title,agent,status,done,total,updated,images}=readTask(filesAt(folder,[f]))
-      jobs.push({id,title,agent,status,done,total,updated,images})
-    }catch{problems.push(f)}
+function info(root,filters){
+  const jobs=[],problems=[]
+  // Maxwell · startup is discovery only. Open just the selected product's job markers.
+  if(filters.length){
+    const [a,space,b,scope]=filters
+    check(filters.length===4&&a==='--space'&&/^(main|[a-f0-9-]{36})$/.test(space)&&
+      (b==='--spu'&&/^MX-\d+-D\d+$/.test(scope)||b==='--ref'&&/^MX-\d+$/.test(scope)),
+      '请使用 info --space 工作区ID --spu 商品编号 或 --ref 素材编号')
+    const index=filesAt(root,['.maxwell','flows',space,scope])
+    for(const f of fs.existsSync(index)?fs.readdirSync(index):[]){
+      if(!/^[\w-]+\.job$/.test(f))continue
+      const name=f.slice(0,-4)+'.json'
+      try{
+        const j=readTask(filesAt(root,['.maxwell','jobs',name]))
+        if(j.space!==space||(j.spu||j.context)!==scope)continue
+        const {id,title,agent,status,done,total,updated,images}=j
+        jobs.push({id,title,agent,status,done,total,updated,images})
+      }catch{problems.push(name)}
+    }
   }
   jobs.sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))
-  const available=['dist/Maxwell-0.6/Maxwell POD Studio.exe','Maxwell POD Studio.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
+  const available=['dist/Maxwell-0.7/Maxwell POD Studio.exe','Maxwell POD Studio.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
   return {project:'Maxwell POD Studio',desktop:available||null,notice:available?'已找到 Maxwell POD Studio 独立桌面版。打开「Agent 进度」查看任务和生产图片。':'Maxwell POD Studio 提供独立桌面版，当前副本需要先在 Windows 构建。',
     launch:'pwsh -NoProfile -File tools/open-studio.ps1 -Agents',guide:'docs/Agent接入.md',
-    jobs,problems,images:gallery(root).map(i=>i.id)}
+    jobs,problems,images:[...new Set(jobs.flatMap(j=>j.images))]}
 }
 function run(root,argv,output){
   const [action='info',id,...args]=argv
-  if(action==='info')return info(root)
+  if(action==='info')return info(root,argv.slice(1))
   if(action==='images')return gallery(root)
   validId(id)
   const folder=filesAt(root,['.maxwell','jobs'])
@@ -79,10 +90,14 @@ function run(root,argv,output){
   const opts={image:[]}
   for(let i=0;i<args.length;i+=2){
     const flag=args[i],v=args[i+1]
-    check(/^--(agent|title|total|done|note|image)$/.test(flag)&&v!==undefined&&!v.startsWith('--'),'请检查参数 '+flag)
+    check(/^--(agent|title|total|done|note|image|space|spu|ref)$/.test(flag)&&v!==undefined&&!v.startsWith('--'),'请检查参数 '+flag)
     const k=flag.slice(2)
     if(k==='image')opts.image.push(v)
     else{check(!(k in opts),'参数重复 '+flag);opts[k]=v}
+  }
+  const scoped=opts.space||opts.spu||opts.ref
+  if(scoped){
+    check(action==='start'&&/^(main|[0-9a-f-]{36})$/.test(opts.space)&&(!opts.ref||/^MX-\d+$/.test(opts.ref))&&(!opts.spu||/^MX-\d+-D\d+$/.test(opts.spu))&&(!opts.spu||!opts.ref||opts.spu.startsWith(opts.ref+'-')),'请用 start 指定正确的 --space 和 --ref 或 --spu。')
   }
   const agent=line(opts.agent,50,'--agent')
   fs.mkdirSync(folder,{recursive:true})
@@ -121,6 +136,7 @@ function run(root,argv,output){
     if(action==='finish'){check(!opts.done||j.done===j.total,'完成时进度须为总数');j.done=j.total;j.status='done'}
     if(action==='block'||action==='fail')j.status=action==='block'?'blocked':'failed'
     if(action==='resume')j.status='running'
+    if(scoped)Object.assign(j,{space:opts.space,spu:opts.spu||'',context:opts.ref||opts.spu?.split('-').slice(0,2).join('-')||''})
     j.note=line(opts.note??({start:'开始执行',claim:'已认领',resume:'继续执行',finish:'已完成'})[action],500,'--note')
     if(output)for(const k of ['stage','source','parent','result','prompt','mode','provider','sourceHash','attempt','associated']){
       if(typeof output[k]==='string')j[k]=output[k]
@@ -131,6 +147,11 @@ function run(root,argv,output){
     check(Buffer.byteLength(out)<=256*1024,'单项记录过大，请分批执行')
     fs.writeFileSync(tmp,out,{flag:'wx'})
     fs.renameSync(tmp,target)
+    if(scoped){
+      const parts=['.maxwell','flows',j.space,j.spu||j.context||'inbox']
+      fs.mkdirSync(filesAt(root,parts),{recursive:true})
+      fs.writeFileSync(filesAt(root,[...parts,id+'.job']),'')
+    }
     return {id,status:j.status,done:j.done,total:j.total,note:j.note,images:j.images}
   }finally{
     fs.closeSync(fd)

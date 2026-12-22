@@ -33,10 +33,19 @@ const MaxwellSpaces=(()=>{
       <div class="Maxwell-links">${db.shortcuts.map(n=>`<button data-space="jump" data-id="${n}" ${state.step===n?'aria-current="page"':''}>${ic(icons[n-1],16)}${names[n-1]}</button>`).join('')}</div>
       <button data-go="6" ${state.step===6?'aria-current="page"':''}>${ic('progress',17)}Agent 进度</button>`
   }
+  const hasStudy=document.getElementById('Maxwell-studies')?.textContent.length>4
+  const samples=()=>hasStudy
+  function study(){
+    const sample=validate(JSON.parse($('#Maxwell-studies').textContent))
+    const dest=[db,...db.others].find(x=>x.space===sample.space)
+    if(!dest&&[db,...db.others].some(d=>d.products.some(p=>sample.products.some(q=>q.id===p.id))))return note('样品编号与已有商品冲突，已保留原工作区。')
+    enter(dest||sample)
+    selectRef(db.refs[0].id);goto(4)
+  }
   function menu(){
     pop('菜单与工作区',`<div class="Maxwell-spaceList">${[db,...db.others].map(d=>`<button data-space="switch" data-id="${d.space}" aria-pressed="${d===db}"><span>${esc(d.name)}<small>${d.refs.length} 张素材 · ${d.references?.length||0} 个参考 · ${d.products.length} 款商品</small></span>${ic(d===db?'check':'arrow')}</button>`).join('')}</div>
       <div class="Maxwell-row">${['new','rename'].map((k,i)=>`<button class="Maxwell-btn Maxwell-mini" data-space="${k}">${ic(i?'edit':'plus',15)}${i?'重命名':'新建工作区'}</button>`).join('')}</div>
-      <p>素材、参考商品与草稿按工作区分开。切换前请保存正在编辑的主题。仓库的生产图库与手工登记的任务共享。</p>
+      <p>素材、参考商品与草稿按工作区分开。切换前请保存正在编辑的主题。Agent 进度仅显示当前商品或素材的关联任务。</p>
       <hr><div class="Maxwell-between"><h3>独立页面</h3><button data-space="customize">${ic('edit',15)} 自定义快捷菜单</button></div>
       <div class="Maxwell-menuGrid">${names.map((t,i)=>`<button data-go="${i+1}">${ic(icons[i],17)}${t}</button>`).join('')}</div>
       <div class="Maxwell-row">${btn('backup','备份与恢复','save','Maxwell-mini')}${btn('guide','工作流说明','book','Maxwell-mini')}</div>`)
@@ -79,11 +88,12 @@ const MaxwellSpaces=(()=>{
   document.addEventListener('click',e=>{
     const d=e.target.closest('[data-space]')?.dataset
     if(!d)return
+    if(d.space==='study')return study()
     if(d.space==='menu')menu()
     if(d.space==='jump')goto(Number(d.id))
     if(d.space==='new'||d.space==='rename')rename(d.space==='new')
     if(d.space==='customize')customize()
     if(d.space==='switch')enter([db,...db.others].find(s=>s.space===d.id))
   })
-  return {prepare,check,navigation,reset,uid}
+  return {prepare,check,navigation,reset,uid,samples}
 })()

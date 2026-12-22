@@ -40,12 +40,13 @@ if(personal&&fs.existsSync('03_出图任务')){
   const entries=fs.readdirSync('03_出图任务')
   for(const r of refs)r.reserved=entries.map(x=>x.replace(/\.csv$/i,'')).filter(x=>x.startsWith(r.id+'-D')&&/^MX-\d+-D\d+$/.test(x))
 }
-const src=read('index.html').replace('<link rel="stylesheet" href="src/studio.css">',()=>'<style>'+read('src/studio.css')+'</style>')
+const study=personal&&fs.existsSync('.local/collection07.json')?JSON.parse(read('.local/collection07.json')):null
+const src=read('index.html').replace('id="Maxwell-studies">null',()=> 'id="Maxwell-studies">'+JSON.stringify(study).replaceAll('<','\\u003c')).replace('<link rel="stylesheet" href="src/studio.css">',()=>'<style>'+read('src/studio.css')+'</style>')
   .replace('id="seed">[]',()=> 'id="seed">'+JSON.stringify(refs).replaceAll('<','\\u003c'))
   .replace(/<script src="(src\/[\w.]+)"><\/script>/g,(_,file)=>'<script>'+read(file).replaceAll('</script','<\\/script')+'</script>')
 if (src.includes('src="src/')||src.includes('href="src/')||personal&&!src.includes('data:image/jpeg;base64,')) throw Error('Check assets')
 const check=process.argv.indexOf('--check')
-const base=check<0?'dist/Maxwell-0.6':path.relative('.',process.argv[check+1]||'')
+const base=check<0?'dist/Maxwell-0.7':path.relative('.',process.argv[check+1]||'')
 if(check>=0&&!/^[.]local[/\\]desktop-check-[a-f0-9]{32}$/.test(base))throw Error('Unexpected check directory')
 const dest=desktop?path.join(base,'app','index.html'):personal?'maxwell.html':'dist/maxwell.html'
 fs.mkdirSync(path.dirname(dest),{recursive:true})

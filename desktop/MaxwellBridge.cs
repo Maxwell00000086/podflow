@@ -17,6 +17,7 @@ sealed partial class MaxwellBridge {
     public string title {get;set;}
     public string note {get;set;}
     public string id {get;set;}
+    public string context {get;set;}
     public string spu {get;set;} public string color {get;set;}
     public string space {get;set;} public string purpose {get;set;} public string ticket {get;set;}
     public string provider {get;set;}
@@ -27,11 +28,14 @@ sealed partial class MaxwellBridge {
     public string input {get;set;}
     public string art {get;set;}
     public bool proxy {get;set;} public string url {get;set;} public string token {get;set;}
+    public string[] ids {get;set;}
+    public string[] names {get;set;}
     public string[] extra {get;set;}
   }
   public sealed class Job {
     public int schema {get;set;} public int done {get;set;} public int total {get;set;}
     public string id {get;set;} public string title {get;set;} public string agent {get;set;} public string status {get;set;} public string note {get;set;} public string updated {get;set;} public string created {get;set;} public string brief {get;set;}
+    public string context {get;set;}
     public string spu {get;set;} public string color {get;set;}
     public string space {get;set;} public string purpose {get;set;} public string ticket {get;set;}
     public string provider {get;set;}
@@ -79,17 +83,32 @@ sealed partial class MaxwellBridge {
       using(var reader=new StreamReader(input,Encoding.UTF8))return reader.ReadToEnd();
     }
   }
+  // Maxwell · read only the selected flow's index and directly linked jobs.
+  string flowPath,flowSpace; string[] linked=new string[0];
+  static string Flow(Request r){
+    var key=!String.IsNullOrEmpty(r.spu)?r.spu:!String.IsNullOrEmpty(r.context)?r.context:"inbox";
+    if(!Regex.IsMatch(r.space??"",@"^(main|[a-f0-9-]{36})\z")||!Regex.IsMatch(key,@"^(inbox|MX-\d+(-D\d+)?)\z"))throw new InvalidDataException();
+    return ".maxwell/flows/"+r.space+"/"+key;
+  }
+  void SetFlow(Request r){
+    var next=Flow(r);var ids=r.ids??new string[0];
+    if(ids.Any(id=>!Regex.IsMatch(id??"",@"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}\z")))throw new InvalidDataException();
+    if(flowPath!=next||!linked.SequenceEqual(ids))last=null;
+    flowPath=next;flowSpace=r.space;linked=ids;
+  }
   string Enqueue(Request req){
+    var index=Flow(req);Directory.CreateDirectory(Local(index));
     string title=(req.title??"").Trim(),note=(req.note??"").Trim();
     if(title.Length<1||title.Length>120||note.Length<1||note.Length>8000)throw new ArgumentException();
     Directory.CreateDirectory(Local(folder));
     string id="brief-"+Guid.NewGuid().ToString("N").Substring(0,12);
     string now=DateTime.UtcNow.ToString("o");
-    var record=new Job{schema=1,id=id,space=req.space,spu=req.spu,color=req.color,purpose=req.purpose,ticket=req.ticket,title=title,brief=note,note=note,status="queued",agent="",total=1,created=now,updated=now,
+    var record=new Job{schema=1,id=id,space=req.space,context=req.context,spu=req.spu,color=req.color,purpose=req.purpose,ticket=req.ticket,title=title,brief=note,note=note,status="queued",agent="",total=1,created=now,updated=now,
       history=new[]{new Event{at=now,status="queued",note=note}},images=new string[0]};
     string target=Local(folder+"/"+id+".json"),temp=target+".tmp";
     File.WriteAllText(temp,json.Serialize(record),new UTF8Encoding(false));
     File.Move(temp,target);
+    File.WriteAllText(Local(index+"/"+id+".job"),"");
     core.PostWebMessageAsJson(json.Serialize(new{type="queued",id=id,launch=req.op=="execute"}));
     return id;
   }
@@ -100,12 +119,13 @@ sealed partial class MaxwellBridge {
       var raw=e.WebMessageAsJson;
       if(raw.Length>72*1024*1024)throw new InvalidDataException();
       var req=wire.Deserialize<Request>(raw);
-      if(req.op=="webref"||req.op=="webimage"||req.op=="execute"||req.op=="stop"||req.op=="detect"||req.op=="recover"){
+      if(req.op=="shopfiles"||req.op=="webref"||req.op=="webimage"||req.op=="execute"||req.op=="stop"||req.op=="detect"||req.op=="recover"){
         if(req.op=="execute"&&String.IsNullOrEmpty(req.id))req.id=Enqueue(req);
         RunStep(req);return;
       }
       if(req.op=="enqueue")Enqueue(req);
       else if(req.op!="poll"&&req.op!="refresh")return;
+      if(req.op=="poll"||req.op=="refresh")SetFlow(req);
       Snapshot(req.op!="poll");
     }catch(Exception){
       last=null;
@@ -113,10 +133,12 @@ sealed partial class MaxwellBridge {
     }
   }
   void Snapshot(bool force){
-    string path=Local(folder), list=Local(album);
-    string[] files=Directory.Exists(path)?Directory.GetFiles(path,"*.json"):new string[0];
+    if(String.IsNullOrEmpty(flowPath))return;
+    string path=Local(flowPath), list=Local(album);
+    string[] indexed=Directory.Exists(path)?Directory.GetFiles(path,"*.job").Select(x=>Path.GetFileNameWithoutExtension(x)).ToArray():new string[0];
+    string[] files=indexed.Concat(linked).Where(id=>Regex.IsMatch(id,@"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}\z")).Distinct().Select(id=>Local(folder+"/"+id+".json")).Where(File.Exists).ToArray();
     Array.Sort(files,StringComparer.Ordinal);
-    var stamp=new StringBuilder();
+    var stamp=new StringBuilder(flowPath);
     foreach(string file in files.Concat(new[]{list})){
       var f=new FileInfo(file);
       if(f.Exists)stamp.Append(f.Name).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append('|').Append(f.Length).Append(';');
@@ -130,14 +152,18 @@ sealed partial class MaxwellBridge {
         if(j==null||j.schema!=1||!Regex.IsMatch(j.id,@"^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$")||
            j.id+".json"!=Path.GetFileName(f)||j.done<0||j.total<1||j.done>j.total||
            !new[]{"queued","running","blocked","failed","done"}.Contains(j.status))throw new InvalidDataException();
+        if(!String.IsNullOrEmpty(j.space)&&j.space!=flowSpace)continue;
+        if(!linked.Contains(j.id)&&flowPath.Split('/').Last()!=(String.IsNullOrEmpty(j.spu)?(String.IsNullOrEmpty(j.context)?"inbox":j.context):j.spu))continue;
         jobs.Add(j);
       }catch{issues.Add("无法读取任务 "+Path.GetFileName(f));}
     }
+    var allowed=new HashSet<string>(jobs.SelectMany(j=>j.images??new string[0]));
     var images=new List<ImageRow>();media.Clear();
-    if(File.Exists(list)){
+    if(allowed.Count>0&&File.Exists(list)){
       var g=json.Deserialize<Gallery>(Read(list,4*1024*1024));
       if(g==null||g.schema!=1||g.images==null)throw new InvalidDataException();
       foreach(var img in g.images){
+        if(!allowed.Contains(img.id))continue;
         try{
           if(!img.path.StartsWith("04_成图/",StringComparison.Ordinal)||!Regex.IsMatch(img.path,@"(?i)\.(png|jpe?g|webp)\z")||
             !Regex.IsMatch(img.sha,@"^[0-9a-f]{64}\z")||!File.Exists(Local(img.path)))throw new IOException();
@@ -146,7 +172,7 @@ sealed partial class MaxwellBridge {
         }catch{issues.Add("图片路径无效或文件缺失，请刷新图片清单");}
       }
     }
-    core.PostWebMessageAsJson(json.Serialize(new{type="snapshot",jobs=jobs,images=images,issues=issues,root=root}));
+    core.PostWebMessageAsJson(json.Serialize(new{type="snapshot",flow=flowPath,jobs=jobs,images=images,issues=issues,root=root}));
     last=version;
   }
   // Maxwell · only a hash registered in the gallery can become a preview.

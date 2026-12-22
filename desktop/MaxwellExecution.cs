@@ -42,7 +42,7 @@ sealed partial class MaxwellBridge {
     }
   }
   async void RunStep(Request request){
-    bool web=request.op=="webref"||request.op=="webimage";
+    bool web=request.op=="shopfiles"||request.op=="webref"||request.op=="webimage";
     bool probe=request.op=="detect",start=request.op=="execute"||request.op=="recover";
     if(probe&&detecting)return;
     if(start&&starting){
@@ -57,7 +57,7 @@ sealed partial class MaxwellBridge {
       if(!probe&&!web)Snapshot(true);
     }catch(Exception ex){
       var msg=ex is FileNotFoundException?ex.Message:"无法启动本地执行器。请检查 Node.js 版本、目录权限和工具文件。";
-      try{core.PostWebMessageAsJson(json.Serialize(new{type=web?"webdata":"runIssue",token=request.token,message=msg}));}catch{}
+      try{core.PostWebMessageAsJson(json.Serialize(new{type=request.op=="shopfiles"?"shopfiles":web?"webdata":"runIssue",token=request.token,message=msg}));}catch{}
     }finally{
       if(probe)detecting=false;
       if(start)starting=false;

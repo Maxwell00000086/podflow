@@ -6,7 +6,7 @@ Push-Location $root
 try{
   $ver='1.0.4402.50'
   $pkg="$root/.local/webview2-$ver"
-  $dst="$root/dist/Maxwell-0.6"
+  $dst="$root/dist/Maxwell-0.7"
   $buildArgs=@("tools/build.cjs","--desktop")
   if($CheckBuild){
     $check="$root/.local/desktop-check-"+[guid]::NewGuid().ToString("N")
@@ -31,9 +31,9 @@ try{
   if($CheckBuild){
     $sandbox="$check/sandbox"
     New-Item -ItemType Directory -Path "$sandbox/tools" -Force|Out-Null
-    Copy-Item -LiteralPath "$root/tools/agent.cjs","$root/tools/runner.cjs","$root/tools/providers.cjs","$root/tools/reference.cjs" -Destination "$sandbox/tools/"
+    Copy-Item -LiteralPath "$root/tools/agent.cjs","$root/tools/runner.cjs","$root/tools/providers.cjs","$root/tools/reference.cjs","$root/tools/shopify.cjs" -Destination "$sandbox/tools/"
     New-Item -ItemType Directory -Path "$sandbox/src" -Force|Out-Null
-    Copy-Item -LiteralPath "$root/src/market.js","$root/src/core.js","$root/src/personal.js","$root/src/catalog.js" -Destination "$sandbox/src/"
+    Copy-Item -LiteralPath "$root/src/dye.js","$root/src/market.js","$root/src/core.js","$root/src/personal.js","$root/src/catalog.js" -Destination "$sandbox/src/"
     if($LiveText){Set-Content -LiteralPath "$check/live-text.txt" -Value "one text probe"}
     if($PrivateImages){
       New-Item -ItemType Directory -Path "$sandbox/06_CSV" -Force|Out-Null
@@ -108,7 +108,7 @@ try{
     $lnk=Join-Path ([Environment]::GetFolderPath('Desktop')) 'Maxwell POD Studio.lnk'
     $shell=New-Object -ComObject WScript.Shell
     $link=$shell.CreateShortcut($lnk)
-    if((Test-Path $lnk) -and $link.TargetPath -notin @([IO.Path]::GetFullPath($exe),[IO.Path]::GetFullPath("$root/dist/Maxwell-0.5/Maxwell POD Studio.exe"),[IO.Path]::GetFullPath("$root/dist/desktop/maxwell POD Studio.exe"),[IO.Path]::GetFullPath("$root/dist/Maxwell/Maxwell POD Studio.exe"))){throw 'A different shortcut already uses this name.'}
+    if((Test-Path $lnk) -and $link.TargetPath -notin @([IO.Path]::GetFullPath($exe),[IO.Path]::GetFullPath("$root/dist/Maxwell-0.6/Maxwell POD Studio.exe"),[IO.Path]::GetFullPath("$root/dist/Maxwell-0.5/Maxwell POD Studio.exe"),[IO.Path]::GetFullPath("$root/dist/desktop/maxwell POD Studio.exe"),[IO.Path]::GetFullPath("$root/dist/Maxwell/Maxwell POD Studio.exe"))){throw 'A different shortcut already uses this name.'}
     $link.Arguments=""
     $link.TargetPath=[IO.Path]::GetFullPath($exe);$link.WorkingDirectory=[IO.Path]::GetFullPath($dst);$link.IconLocation=$link.TargetPath+',0'
     $link.Description='Maxwell POD Studio';$link.Save()

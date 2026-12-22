@@ -74,7 +74,7 @@ if($CheckOnly){
  Write-Host "构建依赖齐全。Codex 文字已就绪。图像功能检测 $($codex.images)"
  exit 0
 }
-$exe="$root\dist\Maxwell-0.6\Maxwell POD Studio.exe"
+$exe="$root\dist\Maxwell-0.7\Maxwell POD Studio.exe"
 if(Get-Process -Name 'Maxwell POD Studio' -ErrorAction SilentlyContinue | Where-Object Path -eq $exe){throw '请先保存并退出当前目录的工作台，再更新它。'}
 Invoke-MaxwellChecked $node @('--test','test/*.test.cjs')
 $build=@('-NoProfile','-ExecutionPolicy','RemoteSigned','-File',"$root\desktop\build.ps1")
