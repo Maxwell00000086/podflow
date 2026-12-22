@@ -66,9 +66,10 @@ try{
   & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" @flags "$root\desktop\Studio.cs"
   if($LASTEXITCODE){throw 'Desktop build failed.'}
   if($CheckBuild){
+    $start=[datetime]::UtcNow
     $proc=Start-Process -FilePath $exe -WorkingDirectory $dst -WindowStyle Hidden -PassThru
     if(!$proc.WaitForExit(30000)){throw 'Window check timed out.'}
-    if(!(Test-Path "$dst/verify.txt")){throw 'Desktop check failed. Check the isolated profile.'}
+    if(!(Test-Path "$dst/verify.txt") -or (Get-Item "$dst/verify.txt").LastWriteTimeUtc -lt $start -or !(Get-Content "$dst/verify.txt" -Raw).Contains('[72,1086]')){throw 'Desktop check failed. Check the isolated profile.'}
     Get-Content "$dst/verify.txt"
   }elseif($Shortcut){
     $lnk=Join-Path ([Environment]::GetFolderPath('Desktop')) 'maxwell POD Studio.lnk'

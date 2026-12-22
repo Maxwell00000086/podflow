@@ -68,9 +68,11 @@ async function init(){
     db=saved?.db||fresh();revision=saved?.rev||0
     if(saved)status('已存本机')
   }catch{db=fresh();inMemory=true;status('临时模式');note('浏览器未开放本地存储，离开前请导出备份。')}
+  for(const r of db.refs)r.reserved=baseSet.find(x=>x.id===r.id)?.reserved||r.reserved||[]
   selectRef(db.refs.find(r=>r.id==='MX-009')?.id||db.refs[0]?.id)
   db.products.forEach(p=>state.checked.add(p.id))
   render()
+  if(location.hash==='#themes'&&db.refs.length)goto(3)
   if(location.hash==='#review'&&ref()?.blanks.length&&!localStorage.getItem('maxwell-previewed')){
     compareAll()
     localStorage.setItem('maxwell-previewed','1')
@@ -126,6 +128,7 @@ function render(){
   $('#nav').innerHTML=steps.map(([i,t],n)=>`<button data-go="${n+1}" ${state.step===n+1?'aria-current="step"':''}>${ic(i,18)}${t}</button>`).join('')
   main.innerHTML=[gallery,blank,design,goods,batch][state.step-1]()
   if(state.step===2)draw()
+  if(state.step===3&&$('#proof'))refreshProof()
 }
 function pop(title,body,wide=false){
   dialog.className=wide?'wide':''
@@ -187,6 +190,7 @@ function blank(){
     <dl><dt>保留</dt><dd>${esc(r.keep)}</dd><dt>清理</dt><dd>${esc(r.remove)}</dd><dt>色区</dt><dd>${esc(r.tint)}</dd></dl>
     ${POD.low(r)?'<p class="alert">短边小于 600 px，仅建议试构图。</p>':''}
     <details><summary>查看底图提示词</summary><pre>${esc(POD.blankPrompt(r))}</pre></details>
+    ${US.cached(r)?'<p class="tip">已有 '+US.cached(r).id+'，可直接在主题库选择并复用。无需再次制作。</p>':''}
     <div class="row">${btn('blankPack','下载 AI 任务包','down','primary') }${btn('copyBlank','复制提示词','copy')}</div>
     <p>解压后将原图与提示词交给所选图像 AI。本页不联网。</p><hr>
     <div class="between"><h2>回传与审核</h2>${btn('addBlank','回传底图','up','mini')}</div>
@@ -228,8 +232,8 @@ const themes=[
   ['远洋帆影','以帆船、航线与海浪组成流动图形，深海蓝和象牙白，保留大面积布料留白。'],
   ['复古赛车','原创双弯赛道与几何速度线，砖红和米白，使用斜向动势，不出现汽车品牌。']
 ]
-function design(){
-  const r=ref(),b=r.blanks.filter(b=>b.ok).at(-1),ps=db.products.filter(p=>p.ref===r.id)
+function customDesign(){
+  const r=ref(),b=r.blanks.filter(b=>b.ok).at(-1),ps=db.products.filter(p=>p.ref===r.id&&!p.recipe)
   return head('主题设计','每行一个主题，自动分配独立 SPU。已有商品会保留创建时的底图版本。',chooseRef())+
   `<div class="split"><div class="panel work"><div class="between"><h2>${esc(r.name)}</h2><span class="tag">${b?'底图 '+b.id:'仅原图参考'}</span></div>
     <div class="canvas">${pic(b?.file||r.original)}</div>${b?'<p>已锁定这张底图，新主题可以复用。</p>':'<p class="alert">当前可规划商品。确认首版底图后，才可导出主题 AI 任务。</p>'}${next(2,'管理底图')}</div>
@@ -272,7 +276,7 @@ function goods(){
     <div id="matrix">${matrix(p)}</div>
     <label class="check"><input type="checkbox" name="rights" ${p.rights?'checked':''}>已核对本款原图、人物、文字和图案的使用权限</label>
     <div class="fill">${next(5,'查看批量导出')}</div></section>
-    <section class="panel work"><div class="between"><h2>图像与印花稿</h2>${b?btn('designPack','下载 AI 任务','down','mini','data-id="'+p.id+'"'):next(2,'去确认底图')}</div>
+    <section class="panel work"><div class="between"><h2>图像与印花稿</h2>${p.recipe?btn('reopenUS','编辑订单与设计','edit','mini'):b?btn('designPack','下载 AI 任务','down','mini','data-id="'+p.id+'"'):next(2,'去确认底图')}</div>
     <p>先填写颜色，再为每种颜色回传主图。共享视图可选通用，印花稿会单独存放。更换图片时新增记录并取消选用旧版。</p>
     ${b?btn('addMedia','回传图片','up','primary'):''}
     ${media||'<div class="placeholder">'+ic('image',36)+'<p>等待回传，原图不会作为成品导出。</p></div>'}
@@ -309,7 +313,7 @@ function download(name,value,mime='text/plain;charset=utf-8'){
 const asCsv=(name,rows,internal=true)=>download(name,POD.csv(rows,internal),'text/csv;charset=utf-8')
 function taskPack(r,ps=[]){
   const files=[],jobs=[]
-  const refs=Array.isArray(r)?r:[r]
+  const refs=Array.isArray(r)?r.slice():[r]
   function job(key,prompt,file,meta,art){
     const source='source.'+POD.ext(file),refName=art?'motif.'+POD.ext(art):''
     const spec={author:'maxwell',id:key,source,refName,...meta,prompt}
@@ -317,9 +321,20 @@ function taskPack(r,ps=[]){
     if(art)files.push([key+'/'+refName,POD.bytes(art)])
     jobs.push([key,meta.ref,meta.base,meta.spu,meta.color,meta.stage,meta.mode,key+'/'+source,prompt])
   }
+  if(!ps.length&&refs.some(x=>US.cached(x))){
+    const cached=refs.filter(x=>US.cached(x))
+    if(refs.length===1){
+      if(!confirm('已有同类底图 '+US.cached(refs[0]).id+'，可以直接复用。确实要重新导出底图制作任务吗？'))return
+    }else{
+      if(cached.length===refs.length)throw Error('所选素材已有同类底图，无需再制作。')
+      note('已跳过 '+cached.length+' 个已有底图的素材。')
+      for(const x of cached)refs.splice(refs.indexOf(x),1)
+    }
+  }
   if(!ps.length)for(const r of refs)job(r.id+'-B'+POD.id(r.blanks.length+1),POD.blankPrompt(r),r.original,{stage:'底图',ref:r.id,mode:r.mode,reviewRectanglesPercent:r.rects})
   for(const p of ps){
     const b=pinned(p)
+    if(p.recipe)throw Error('请从主题库按当前订单导出。')
     if(!b?.ok)throw Error('需先确认底图。')
     const list=colors(p)
     if(p.colors.trim()&&!list.length)throw Error('请先核对颜色代码。')
@@ -343,7 +358,7 @@ function delivery(platform){
   if(valid.length)files.push(['sku.csv',POD.csv(POD.skuRows(valid))])
   for(const p of ps){
     const b=pinned(p)
-    const record={author:'maxwell',SPU:p.id,ref:p.ref,theme:p.theme,instructions:p.brief,base:b&&{id:b.id,mode:b.mode,tool:b.tool,time:b.time,prompt:b.prompt,exact:b.exact}}
+    const record={author:'maxwell',SPU:p.id,ref:p.ref,theme:p.theme,instructions:p.brief,recipe:p.recipe,base:b&&{id:b.id,mode:b.mode,tool:b.tool,time:b.time,prompt:b.prompt,exact:b.exact}}
     files.push(['records/'+p.id+'.json',JSON.stringify(record,null,2)])
     for(const m of p.media.filter(m=>m.ok))files.push([(m.role==='印花稿'?'artwork/':'images/')+POD.mediaName(p,m),POD.bytes(m.file)])
   }
@@ -469,17 +484,17 @@ function guide(){
   const lines=[
     ['导入素材','按原图分配素材编号。选择视图并检查要保留、去除和可换色的部分。蓝框只标出复查位置。'],
     ['锁定干净底图','按保色或中性白坯下载任务包，交给你选择的图像 AI。回传后与原图对照，通过的版本可复用。'],
-    ['创建主题与 SPU','每行一个设计方向，每个设计分配一个 SPU。为精确控制字形与图标，可附独立图稿。'],
+    ['创建主题与 SPU','美国主题库支持按订单换字，共用商品和底图。用无字母稿本地排版，或导出整图 AI 任务。也可切至自由创作。'],
     ['关联图像与 SKU','填写颜色和尺码，取消不可售组合。每种颜色回传选用主图，其他视图共用 SPU。生产图稿另存。'],
     ['批量导出','打包本地成图，托管后填入 HTTPS 直链，再导出一份 Shopify 草稿 CSV。导入预览通过后仍需单独核对工厂模板及履约。']
   ]
-  pop('maxwell  /  POD 工作流',lines.map(([t,d],i)=>`<button class="guide" data-go="${i+1}"><b>0${i+1}</b><div><h3>${t}</h3><p>${d}</p></div>${ic('right')}</button>`).join('')+'<p>作者 maxwell · v0.2 · 工作台离线运行，未接入图像服务和店铺。点击任意步骤可前往对应页面。</p>')
+  pop('maxwell  /  POD 工作流',lines.map(([t,d],i)=>`<button class="guide" data-go="${i+1}"><b>0${i+1}</b><div><h3>${t}</h3><p>${d}</p></div>${ic('right')}</button>`).join('')+'<p>作者 maxwell · v0.3 · 工作台离线运行，未接入图像服务和店铺。点击任意步骤可前往对应页面。</p>')
 }
 function backup(){
   pop('本地工作区',`<p>${inMemory?'目前只有内存临时副本，请下载备份。':'数据保存在当前浏览器的本地存储。移动文件、清除缓存或更换浏览器前，请导出备份。'}</p>
     <p>${db.refs.length} 份素材 · ${db.products.length} 个商品。备份内含原始图像，请妥善保管。</p>
     <div class="row">${btn('backupFile','下载完整备份','down','primary')}${btn('restore','从备份恢复','up')}</div>
-    <hr>${btn('referenceCsv','下载素材清单 CSV','down')}<p>maxwell POD Studio · 本地版 0.2</p>`)
+    <hr>${btn('referenceCsv','下载素材清单 CSV','down')}<p>maxwell POD Studio · 本地版 0.3</p>`)
 }
 function validate(data){
   function assert(ok){if(!ok)throw Error('备份格式或关联不正确，未覆盖工作区。')}
@@ -499,6 +514,7 @@ function validate(data){
     strings(p,'id ref bid theme brief title colors sizes price supplier')
     const r=data.refs.find(r=>r.id===p.ref)
     assert(r&&p.id.startsWith(p.ref+'-D')&&/^MX-\d+-D\d+$/.test(p.id)&&(!p.bid||r.blanks.some(b=>b.id===p.bid&&b.ok)))
+    if(p.recipe)assert(US.valid(p.recipe))
     assert(Array.isArray(p.exclude));if(p.art)checkFile(p.art)
     unique(p.media)
     for(const m of p.media){
@@ -514,6 +530,8 @@ async function restore(){
   if(!f)return
   const data=validate(JSON.parse(await f.text()))
   if(!confirm('恢复 '+data.refs.length+' 份素材、'+data.products.length+' 个商品将替换当前工作区，请先确认已备份。'))return
+  USpace.current=null;USpace.session=null;USpace.drafts.clear()
+  for(const r of data.refs)r.reserved=baseSet.find(x=>x.id===r.id)?.reserved||[]
   db=data;state.search='';state.filter=categories[0];state.checked=new Set(data.products.map(p=>p.id))
   state.draft='';state.brief='';state.art=null
   selectRef(db.refs[0]?.id);dialog.close();save();goto(1)
@@ -522,6 +540,7 @@ async function doAction(a,key){
   const r=ref(),p=product(),b=r?.blanks.find(x=>x.id===key),m=p?.media.find(x=>x.id===key)
   const ps=selected()
   switch(a){
+    case 'reopenUS':return openDesign(p)
     case 'guide':return guide()
     case 'backup':return backup()
     case 'backupFile':return download('maxwell-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(db),'application/json')
@@ -534,7 +553,7 @@ async function doAction(a,key){
       if(!list.length)throw Error('请先选择有结果的分类。')
       pop('批量底图任务',`<p>按当前筛选范围列出素材，沿用每张图已设置的模式和复查区。仅打包，不会调用 AI。</p>
         <div>${btn('bulkAll','全选 / 清空','','mini')}</div>
-        <div class="bulklist">${list.map(x=>`<label class="line"><input type="checkbox" data-source="${x.id}" ${r===x?'checked':''}>${pic(x.original)}<div><b>${x.id} · ${esc(x.name)}</b><p>${x.mode} · ${label[x.kind]} ${POD.low(x)?'· 低清':''}</p></div></label>`).join('')}</div>
+        <div class="bulklist">${list.map(x=>`<label class="line"><input type="checkbox" data-source="${x.id}" ${r===x?'checked':''}>${pic(x.original)}<div><b>${x.id} · ${esc(x.name)}</b><p>${x.mode} · ${label[x.kind]} ${US.cached(x)?'· 已有底图':''} ${POD.low(x)?'· 低清':''}</p></div></label>`).join('')}</div>
         ${btn('bulkDownload','下载所选任务 ZIP','down','primary')}`)
       return
     }
@@ -605,7 +624,7 @@ async function doAction(a,key){
     case 'inventory':if(!ps.length||ps.some(x=>!specs(x).length))throw Error('请先为已选商品设置有效颜色和尺码。');return asCsv('sku.csv',POD.skuRows(ps))
     case 'shop':return asCsv('shopify-draft.csv',POD.shopify(db,ps),false)
     case 'deliver':return delivery(true)
-    default:return
+    default:if(state.step===3)return themeAction(a);return
   }
   render()
 }

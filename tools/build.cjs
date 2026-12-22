@@ -35,6 +35,10 @@ if(personal&&fs.existsSync('.local/blank-records.json')){
     r.blanks.push({id:rec.版本,file,keep:r.keep,tint:r.tint,mode:rec.用途,ok:false,exact:true,tool:rec.生成工具,time:rec.生成时间,prompt:rec.提示词})
   }
 }
+if(personal&&fs.existsSync('03_出图任务')){
+  const entries=fs.readdirSync('03_出图任务')
+  for(const r of refs)r.reserved=entries.map(x=>x.replace(/\.csv$/i,'')).filter(x=>x.startsWith(r.id+'-D')&&/^MX-\d+-D\d+$/.test(x))
+}
 const src=read('index.html').replace('<link rel="stylesheet" href="src/studio.css">',()=>'<style>'+read('src/studio.css')+'</style>')
   .replace('id="seed">[]',()=> 'id="seed">'+JSON.stringify(refs).replaceAll('<','\\u003c'))
   .replace(/<script src="(src\/[\w.]+)"><\/script>/g,(_,file)=>'<script>'+read(file).replaceAll('</script','<\\/script')+'</script>')

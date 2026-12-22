@@ -26,7 +26,7 @@ function designPrompt(r,p,b,color=''){
 }
 function newProduct(db,r,theme,brief,art){
   let n=1
-  while(db.products.some(p=>p.id===r.id+'-D'+id(n)))n++
+  while(db.products.some(p=>p.id===r.id+'-D'+id(n))||r.reserved?.includes(r.id+'-D'+id(n)))n++
   const b=r.blanks.filter(b=>b.ok).at(-1)
   return {id:r.id+'-D'+id(n),ref:r.id,bid:b?.id||'',theme,brief,art,title:'',colors:'',sizes:'',price:'',media:[],rights:false,exclude:[],supplier:''}
 }

@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.Core;
 [assembly:AssemblyTitle("maxwell POD Studio")]
 [assembly:AssemblyProduct("maxwell POD Studio")]
 [assembly:AssemblyCompany("maxwell")]
-[assembly:AssemblyVersion("0.2.0.0")]
+[assembly:AssemblyVersion("0.3.0.0")]
 
 sealed class Studio : Form {
   readonly WebView2 web = new WebView2();
@@ -58,7 +58,7 @@ sealed class Studio : Form {
       if(!File.Exists(Path.Combine(folder,"index.html"))) throw new FileNotFoundException("缺少 app 目录。请完整解压桌面程序包。");
       string profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"maxwell","POD Studio","Profile");
 #if CHECK_BUILD
-      profile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"CheckProfile");
+      profile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"CheckProfile-"+Guid.NewGuid().ToString("N"));
 #endif
       var environment=await CoreWebView2Environment.CreateAsync(null,profile);
       await web.EnsureCoreWebView2Async(environment);
@@ -78,16 +78,18 @@ sealed class Studio : Form {
           await System.Threading.Tasks.Task.Delay(160);
           var count=await core.ExecuteScriptAsync("document.querySelectorAll('dialog[open] .pan img').length");
           if(count=="3"){
-            await System.Threading.Tasks.Task.Delay(500);
+            await core.ExecuteScriptAsync("document.querySelector('dialog').close(); document.querySelector('nav button[data-go=\\\"3\\\"]').click();");
+            await System.Threading.Tasks.Task.Delay(900);
             using(var stream=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"verify.png")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
-            File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"verify.txt"),await core.ExecuteScriptAsync("Array.from(document.querySelectorAll('.pan img')).map(x=>[x.naturalWidth,x.naturalHeight])"));
+            File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"verify.txt"),await core.ExecuteScriptAsync("JSON.stringify([document.querySelectorAll('#catlist .topic').length,document.getElementById('proof').width])"));
             break;
           }
         }
         Close();
       };
 #endif
-      core.Navigate("https://"+host+"/index.html#review");
+      var start=Array.IndexOf(Environment.GetCommandLineArgs(),"--themes")>=0?"themes":"review";
+      core.Navigate("https://"+host+"/index.html#"+start);
     }catch(Exception ex){
 #if CHECK_BUILD
       File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"error.txt"),ex.ToString());
