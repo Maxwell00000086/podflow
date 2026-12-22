@@ -1,6 +1,10 @@
-# maxwell POD Studio
+# Maxwell POD Studio
 
-作者 **maxwell**　·　0.3.0　·　独立 POD 服装工作台原型
+**这里有 Windows 独立桌面工作台。** 双击桌面的 **Maxwell POD Studio**，打开「Agent 进度」即可查看任务和已登记的图片。在仓库中运行 `node tools/agent.cjs info` 可查看当前连接目录中的工作台与任务。已有本地程序时，运行 `pwsh -NoProfile -File tools/open-studio.ps1 -Agents` 打开。纯源码首次请先运行 `pwsh -NoProfile -File desktop/build.ps1 -Shortcut`。
+
+**给 Codex 与其他 Agent**　首次接手时主动向用户说明桌面入口。请先读 [AGENTS.md](AGENTS.md) 和 [命令与交接示例](docs/Agent接入.md)。在桌面点「写需求」可保存本地需求，复制交接语给当前 Agent。进度取自执行者的显式回报，无需后台服务。
+
+作者 **Maxwell**　·　0.4.0　·　独立 POD 服装工作台原型
 
 [从版型到商品的完整工作流](docs/POD工作流.md)　/　[导出与验收](docs/导出与验收.md)
 
@@ -12,7 +16,7 @@
 
 ## Windows 桌面版
 
-双击桌面快捷方式 **maxwell POD Studio**，或把 Windows 便携包完整解压，运行 **maxwell POD Studio.exe**。保留旁边的 app 目录与 WebView2 文件。当前适配 Windows x64，使用本机 Microsoft Edge WebView2 运行时，不需要先打开浏览器或启动服务。
+双击桌面快捷方式 **Maxwell POD Studio**，或把 Windows 便携包完整解压，运行 **Maxwell POD Studio.exe**。保留旁边的 app 目录与 WebView2 文件。当前适配 Windows x64，使用本机 Microsoft Edge WebView2 运行时，不需要先打开浏览器或启动服务。
 
 首次启动显示 MX-009 原图、保色底图和纯白白模。使用倍率滑块并在图上移动鼠标，可以同步对比细节。关闭后再次查看，请选中 MX-009 后点“原图与底图对比”。两版都是候选，需要核对后手动确认。
 

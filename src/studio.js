@@ -1,8 +1,10 @@
-/* maxwell POD Studio | single-user local workspace */
+/* Maxwell POD Studio | single-user local workspace */
 'use strict'
 const $=sel=>document.querySelector(sel)
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const paths={
+  progress:'M3 4h18v13H3zM8 21h8M12 17v4M6 11h3l2-4 3 7 2-4h2',
+  refresh:'M20 4v6h-6M4 20v-6h6M5 9a8 8 0 0 1 14-2l1 3M4 14l1 3a8 8 0 0 0 14-2',
   grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   shirt:'M8 3a4 4 0 0 0 8 0l6 3-2 5-3-1v11H7V10l-3 1-2-5z',
   star:'M10 4Q10 12 2 12Q10 12 10 21Q10 12 18 12Q10 12 10 4ZM18 2v6M15 5h6M20 16v4M18 18h4',
@@ -26,7 +28,7 @@ const paths={
   right:'m10 5 7 7-7 7'
 }
 const ic=(key,n=18)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`
-const steps=[['grid','素材库'],['shirt','版型底图'],['star','主题设计'],['box','商品与规格'],['down','批量导出']]
+const steps=[['grid','素材库'],['shirt','版型底图'],['star','主题设计'],['box','商品与规格'],['down','批量导出'],['progress','Agent 进度']]
 const kinds=['单品','模特','上身拼图']
 const roles=['主图','背面','细节','上身','印花稿']
 const categories=['全部素材','单品','模特','上身拼图','低清']
@@ -51,7 +53,7 @@ function note(text){
 function error(e){console.warn(e);note(e.message||String(e))}
 function status(text){
   $('#save').innerHTML=ic('save')+'<span>'+esc(text)+'</span>'
-  $('#save').classList.toggle('warn',inMemory||locked)
+  $('#save').classList.toggle('Maxwell-warn',inMemory||locked)
 }
 function fresh(){
   return {v:1,refs:structuredClone(baseSet),products:[]}
@@ -71,6 +73,8 @@ async function init(){
   for(const r of db.refs)r.reserved=baseSet.find(x=>x.id===r.id)?.reserved||r.reserved||[]
   selectRef(db.refs.find(r=>r.id==='MX-009')?.id||db.refs[0]?.id)
   db.products.forEach(p=>state.checked.add(p.id))
+  MaxwellFeed.start()
+  if(location.hash==='#agents')state.step=6
   render()
   if(location.hash==='#themes'&&db.refs.length)goto(3)
   if(location.hash==='#review'&&ref()?.blanks.length&&!localStorage.getItem('maxwell-previewed')){
@@ -105,34 +109,35 @@ function selectRef(id){
   state.prod=db.products.filter(p=>p.ref===id).at(-1)?.id||''
 }
 function goto(step){
-  if(!db.refs.length&&step!==1&&step!==5){note('请先导入服装素材。');return}
+  if(!db.refs.length&&step!==1&&step!==5&&step!==6){note('请先导入服装素材。');return}
   if(step===4&&!product()&&db.products.length){
     state.prod=db.products.at(-1).id;state.ref=product().ref
   }
   state.step=step;render();window.scrollTo(0,0)
 }
-const btn=(a,t,i='',cls='',attr='')=>`<button class="btn ${cls}" data-action="${a}" ${attr}>${i?ic(i,17):''}${t}</button>`
-const act=(a,t,i,attr='')=>`<button class="icon" title="${esc(t)}" aria-label="${esc(t)}" data-action="${a}" ${attr}>${ic(i)}</button>`
+const btn=(a,t,i='',cls='',attr='')=>`<button class="Maxwell-btn ${cls}" data-action="${a}" ${attr}>${i?ic(i,17):''}${t}</button>`
+const act=(a,t,i,attr='')=>`<button class="Maxwell-icon" title="${esc(t)}" aria-label="${esc(t)}" data-action="${a}" ${attr}>${ic(i)}</button>`
 const pic=(file,alt='',cls='')=>`<img class="${cls}" alt="${esc(alt)}" src="${file.data}" draggable="false">`
 const size=file=>file.w+' × '+file.h
 const opts=(values,val)=>values.map(x=>{const [v,t]=Array.isArray(x)?x:[x,x];return `<option value="${esc(v)}" ${v===val?'selected':''}>${esc(t)}</option>`}).join('')
-const field=(k,t,v,ph='',attr='')=>`<label class="field">${t}<input name="${k}" value="${esc(v)}" placeholder="${esc(ph)}" ${attr}></label>`
-const area=(k,t,v,ph='',rows=3,attr='')=>`<label class="field">${t}<textarea name="${k}" rows="${rows}" placeholder="${esc(ph)}" ${attr}>${esc(v)}</textarea></label>`
-const select=(k,t,items,v,attr='')=>`<label class="field">${t}<select name="${k}" ${attr}>${opts(items,v)}</select></label>`
-const head=(title,sub,actions='')=>`<div class="heading"><div><h1>${title}</h1><p>${sub}</p></div><div class="row actions">${actions}</div></div>`
-const empty=(title,copy,action='')=>`<div class="empty">${ic('shirt',44)}<h2>${title}</h2><p>${copy}</p>${action}</div>`
-const next=(n,t)=>`<button class="btn primary" data-go="${n}">${t}${ic('arrow')}</button>`
+const field=(k,t,v,ph='',attr='')=>`<label class="Maxwell-field">${t}<input name="${k}" value="${esc(v)}" placeholder="${esc(ph)}" ${attr}></label>`
+const area=(k,t,v,ph='',rows=3,attr='')=>`<label class="Maxwell-field">${t}<textarea name="${k}" rows="${rows}" placeholder="${esc(ph)}" ${attr}>${esc(v)}</textarea></label>`
+const select=(k,t,items,v,attr='')=>`<label class="Maxwell-field">${t}<select name="${k}" ${attr}>${opts(items,v)}</select></label>`
+const head=(title,sub,actions='')=>`<div class="Maxwell-heading"><div><h1>${title}</h1><p>${sub}</p></div><div class="Maxwell-row Maxwell-actions">${actions}</div></div>`
+const empty=(title,copy,action='')=>`<div class="Maxwell-empty">${ic('shirt',44)}<h2>${title}</h2><p>${copy}</p>${action}</div>`
+const next=(n,t)=>`<button class="Maxwell-btn Maxwell-primary" data-go="${n}">${t}${ic('arrow')}</button>`
 const chooseRef=()=>`<select aria-label="切换素材" name="chooseRef">${opts(db.refs.map(r=>[r.id,r.id+'  /  '+r.name]),state.ref)}</select>`
 const chooseProduct=()=>`<select aria-label="切换商品" name="chooseProduct">${opts(db.products.map(p=>[p.id,p.id+'  /  '+p.theme]),state.prod)}</select>`
 function render(){
   $('#nav').innerHTML=steps.map(([i,t],n)=>`<button data-go="${n+1}" ${state.step===n+1?'aria-current="step"':''}>${ic(i,18)}${t}</button>`).join('')
-  main.innerHTML=[gallery,blank,design,goods,batch][state.step-1]()
+  main.innerHTML=[gallery,blank,design,goods,batch,MaxwellFeed.page][state.step-1]()
+  MaxwellFeed.indicators()
   if(state.step===2)draw()
   if(state.step===3&&$('#proof'))refreshProof()
 }
 function pop(title,body,wide=false){
-  dialog.className=wide?'wide':''
-  modal.innerHTML=`<div class="dlgtitle"><h2>${title}</h2>${act('close','关闭','x')}</div><div class="dlgbody">${body}</div>`
+  dialog.className=wide?'Maxwell-wide':''
+  modal.innerHTML=`<div class="Maxwell-dlgtitle"><h2>${title}</h2>${act('close','关闭','x')}</div><div class="Maxwell-dlgbody">${body}</div>`
   if(!dialog.open)dialog.showModal()
   dialog.scrollTop=0
 }
@@ -142,65 +147,65 @@ function matches(){
   return db.refs.filter(r=>byKind(r,state.filter)&&(r.id+' '+r.name+' '+r.original.name).toLowerCase().includes(q))
 }
 function tiles(){
-  return matches().map(r=>`<button class="tile ${state.ref===r.id?'selected':''}" data-ref="${r.id}" aria-pressed="${state.ref===r.id}">
-    <span class="thumb">${pic(r.original,r.name)}${r.id===state.ref?'<b>'+ic('check',16)+'</b>':''}${POD.low(r)?'<i>低清</i>':r.blanks.some(b=>b.ok)?'<i class="done">已有底图</i>':''}</span>
-    <span class="caption"><strong>${esc(r.name)}</strong><span>${r.id} <em>·</em> ${size(r.original)}</span></span>
+  return matches().map(r=>`<button class="Maxwell-tile ${state.ref===r.id?'Maxwell-selected':''}" data-ref="${r.id}" aria-pressed="${state.ref===r.id}">
+    <span class="Maxwell-thumb">${pic(r.original,r.name)}${r.id===state.ref?'<b>'+ic('check',16)+'</b>':''}${POD.low(r)?'<i>低清</i>':r.blanks.some(b=>b.ok)?'<i class="Maxwell-done">已有底图</i>':''}</span>
+    <span class="Maxwell-caption"><strong>${esc(r.name)}</strong><span>${r.id} <em>·</em> ${size(r.original)}</span></span>
     </button>`).join('')||empty('没有匹配的素材','尝试其他编号、分类或服装名称。',btn('reset','查看全部'))
 }
 function markers(r){
-  return r.rects.map(([x,y,w,h],i)=>`<span class="zone" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"><i>${i+1}</i></span>`).join('')
+  return r.rects.map(([x,y,w,h],i)=>`<span class="Maxwell-zone" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"><i>${i+1}</i></span>`).join('')
 }
 function target(r,edit=false){
-  return `<div class="target ${edit?'edit':''}">${pic(r.original,r.name)}<div class="marks" ${!edit&&!state.mark?'hidden':''}>${markers(r)}</div></div>`
+  return `<div class="Maxwell-target ${edit?'Maxwell-edit':''}">${pic(r.original,r.name)}<div class="Maxwell-marks" ${!edit&&!state.mark?'hidden':''}>${markers(r)}</div></div>`
 }
 function inspector(){
   const r=ref()
   if(!r)return ''
-  return `<section class="panel inspect">
-    <div class="between"><div class="eyebrow"><span class="dot"></span>素材详情</div><div class="row">${act('editRef','编辑素材说明','edit')}${act('zoom','放大原图','zoom')}</div></div>
-    <div class="largepic">${target(r)}
-      <button class="switch ${state.mark?'on':''}" data-action="mark" aria-pressed="${state.mark}">${ic('focus',15)}检查区</button></div>
-    <div class="between"><h2>${esc(r.name)}</h2><span class="tag">${label[r.kind]}</span></div>
-    <div class="meta">${r.id} <em>·</em> ${size(r.original)} px <em>·</em> ${POD.ext(r.original).toUpperCase()}</div>
+  return `<section class="Maxwell-panel Maxwell-inspect">
+    <div class="Maxwell-between"><div class="Maxwell-eyebrow"><span class="Maxwell-dot"></span>素材详情</div><div class="Maxwell-row">${act('editRef','编辑素材说明','edit')}${act('zoom','放大原图','zoom')}</div></div>
+    <div class="Maxwell-largepic">${target(r)}
+      <button class="Maxwell-switch ${state.mark?'Maxwell-on':''}" data-action="mark" aria-pressed="${state.mark}">${ic('focus',15)}检查区</button></div>
+    <div class="Maxwell-between"><h2>${esc(r.name)}</h2><span class="Maxwell-tag">${label[r.kind]}</span></div>
+    <div class="Maxwell-meta">${r.id} <em>·</em> ${size(r.original)} px <em>·</em> ${POD.ext(r.original).toUpperCase()}</div>
     <dl><dt>保留</dt><dd>${esc(r.keep)}</dd><dt>替换</dt><dd>${esc(r.remove)}</dd></dl>
-    ${POD.low(r)?'<p class="alert">分辨率较低，建议补充高清原图。</p>':''}
-    <div class="fill">${r.blanks.length?btn('compareAll','原图与底图对比','image'):''}${next(2,r.blanks.length?'查看版型底图':'制作版型底图')}</div>
+    ${POD.low(r)?'<p class="Maxwell-alert">分辨率较低，建议补充高清原图。</p>':''}
+    <div class="Maxwell-fill">${r.blanks.length?btn('compareAll','原图与底图对比','image'):''}${next(2,r.blanks.length?'查看版型底图':'制作版型底图')}</div>
     </section>`
 }
 function gallery(){
-  return head('版型素材库','选择服装原图，确定需要保留的结构和替换的图案。',`<label class="search">${ic('search')}<input id="search" type="search" value="${esc(state.search)}" placeholder="搜索名称或编号" aria-label="搜索素材"></label>${db.refs.length?btn('bulk','批量底图','shirt'):''}${btn('upload','导入素材','plus','primary')}`)+
-  (db.refs.length?`<div class="library"><div class="left">
-  <div class="filters">${categories.map(k=>`<button class="${k===state.filter?'current':''}" data-filter="${k}">${label[k]||k}<small>${db.refs.filter(r=>byKind(r,k)).length}</small></button>`).join('')}</div>
+  return head('版型素材库','选择服装原图，确定需要保留的结构和替换的图案。',`<label class="Maxwell-search">${ic('search')}<input id="search" type="search" value="${esc(state.search)}" placeholder="搜索名称或编号" aria-label="搜索素材"></label>${db.refs.length?btn('bulk','批量底图','shirt'):''}${btn('upload','导入素材','plus','Maxwell-primary')}`)+
+  (db.refs.length?`<div class="Maxwell-library"><div class="Maxwell-left">
+  <div class="Maxwell-filters">${categories.map(k=>`<button class="${k===state.filter?'Maxwell-current':''}" data-filter="${k}">${label[k]||k}<small>${db.refs.filter(r=>byKind(r,k)).length}</small></button>`).join('')}</div>
   <div id="tiles">${tiles()}</div></div><aside id="inspect">${matches().length?inspector():''}</aside></div>`:
-  `<div class="drop">${empty('从一张服装原图开始','拖放或批量导入 JPG、PNG、WebP，图片只保存在本机浏览器中。',btn('upload','选择图片','up','primary'))}</div>`)
+  `<div class="Maxwell-drop">${empty('从一张服装原图开始','拖放或批量导入 JPG、PNG、WebP，图片只保存在本机浏览器中。',btn('upload','选择图片','up','Maxwell-primary'))}</div>`)
 }
 
 function blank(){
   const r=ref(),b=active()
   return head('版型底图','先清理旧主题，核对布纹和结构后再复用。',chooseRef())+
-  `<div class="split"><div class="panel work">
-    <div class="between"><h2>${state.compare&&b?'回传底图 · '+b.id:'原图 · '+esc(r.name)}</h2>
-      <div class="row">${b?btn('compareAll','对比底图','image','mini')+btn('compare',state.compare?'切换原图':'最新底图','','mini'):''}${act('zoom','放大','zoom')}</div></div>
-    <div class="canvas">${state.compare&&b?pic(b.file):target(r,true)}</div>
-    ${state.compare&&b?`<p>原图 ${size(r.original)} px　回传 ${size(b.file)} px</p>`:`<div class="between"><p>在原图上拖动，标记需要检查的区域。框不会写入图片。</p>${btn('undo','撤销末框','','mini')}</div>`}
-    <p class="tip">${esc(r.hint)}</p>
-    </div><section class="panel work">
-    <div class="between"><h2>底图处理</h2>${btn('editRef','编辑说明','edit','mini')}</div>
-    <div class="toggle">${['保留原色','中性白坯'].map(k=>`<button data-mode="${k}" class="${r.mode===k?'current':''}">${k}</button>`).join('')}</div>
+  `<div class="Maxwell-split"><div class="Maxwell-panel Maxwell-work">
+    <div class="Maxwell-between"><h2>${state.compare&&b?'回传底图 · '+b.id:'原图 · '+esc(r.name)}</h2>
+      <div class="Maxwell-row">${b?btn('compareAll','对比底图','image','Maxwell-mini')+btn('compare',state.compare?'切换原图':'最新底图','','Maxwell-mini'):''}${act('zoom','放大','zoom')}</div></div>
+    <div class="Maxwell-canvas">${state.compare&&b?pic(b.file):target(r,true)}</div>
+    ${state.compare&&b?`<p>原图 ${size(r.original)} px　回传 ${size(b.file)} px</p>`:`<div class="Maxwell-between"><p>在原图上拖动，标记需要检查的区域。框不会写入图片。</p>${btn('undo','撤销末框','','Maxwell-mini')}</div>`}
+    <p class="Maxwell-tip">${esc(r.hint)}</p>
+    </div><section class="Maxwell-panel Maxwell-work">
+    <div class="Maxwell-between"><h2>底图处理</h2>${btn('editRef','编辑说明','edit','Maxwell-mini')}</div>
+    <div class="Maxwell-toggle">${['保留原色','中性白坯'].map(k=>`<button data-mode="${k}" class="${r.mode===k?'Maxwell-current':''}">${k}</button>`).join('')}</div>
     <dl><dt>保留</dt><dd>${esc(r.keep)}</dd><dt>清理</dt><dd>${esc(r.remove)}</dd><dt>色区</dt><dd>${esc(r.tint)}</dd></dl>
-    ${POD.low(r)?'<p class="alert">短边小于 600 px，仅建议试构图。</p>':''}
+    ${POD.low(r)?'<p class="Maxwell-alert">短边小于 600 px，仅建议试构图。</p>':''}
     <details><summary>查看底图提示词</summary><pre>${esc(POD.blankPrompt(r))}</pre></details>
-    ${US.cached(r)?'<p class="tip">已有 '+US.cached(r).id+'，可直接在主题库选择并复用。无需再次制作。</p>':''}
-    <div class="row">${btn('blankPack','下载 AI 任务包','down','primary') }${btn('copyBlank','复制提示词','copy')}</div>
+    ${US.cached(r)?'<p class="Maxwell-tip">已有 '+US.cached(r).id+'，可直接在主题库选择并复用。无需再次制作。</p>':''}
+    <div class="Maxwell-row">${btn('blankPack','下载 AI 任务包','down','Maxwell-primary') }${btn('copyBlank','复制提示词','copy')}</div>
     <p>解压后将原图与提示词交给所选图像 AI。本页不联网。</p><hr>
-    <div class="between"><h2>回传与审核</h2>${btn('addBlank','回传底图','up','mini')}</div>
-    ${r.blanks.length?r.blanks.slice().reverse().map(x=>`<div class="line">${pic(x.file)}<div><b>${x.id} · ${esc(x.mode)}</b><p>${size(x.file)} · ${x.ok?'已确认':'待核对'}</p></div>${act('viewBlank','查看版本','zoom','data-id="'+x.id+'"')}</div>`).join(''):'<p>查看回传图时，请核对缝线、领口、褶皱和旧图案残留。</p>'}
-    ${b&&!b.ok?btn('viewBlank','核对最新底图','check','primary','data-id="'+b.id+'"'):''}
-    <div class="fill">${next(3,r.blanks.some(b=>b.ok)?'开始主题设计':'先规划主题')}</div>
+    <div class="Maxwell-between"><h2>回传与审核</h2>${btn('addBlank','回传底图','up','Maxwell-mini')}</div>
+    ${r.blanks.length?r.blanks.slice().reverse().map(x=>`<div class="Maxwell-line">${pic(x.file)}<div><b>${x.id} · ${esc(x.mode)}</b><p>${size(x.file)} · ${x.ok?'已确认':'待核对'}</p></div>${act('viewBlank','查看版本','zoom','data-id="'+x.id+'"')}</div>`).join(''):'<p>查看回传图时，请核对缝线、领口、褶皱和旧图案残留。</p>'}
+    ${b&&!b.ok?btn('viewBlank','核对最新底图','check','Maxwell-primary','data-id="'+b.id+'"'):''}
+    <div class="Maxwell-fill">${next(3,r.blanks.some(b=>b.ok)?'开始主题设计':'先规划主题')}</div>
     </section></div>`
 }
 function draw(){
-  const el=$('.target.edit')
+  const el=$('.Maxwell-target.Maxwell-edit')
   if(!el)return
   let origin=undefined, temp
   const xy=e=>{const d=el.getBoundingClientRect();return [(e.clientX-d.x)/d.width,(e.clientY-d.y)/d.height].map(v=>Math.max(0,Math.min(100,v*100)))}
@@ -211,7 +216,7 @@ function draw(){
   el.onpointerdown=e=>{
     if(e.button||origin)return
     el.setPointerCapture(e.pointerId);origin=xy(e)
-    temp=document.createElement('span');temp.className='zone'
+    temp=document.createElement('span');temp.className='Maxwell-zone'
     el.append(temp)
   }
   el.onpointermove=e=>{
@@ -235,51 +240,51 @@ const themes=[
 function customDesign(){
   const r=ref(),b=r.blanks.filter(b=>b.ok).at(-1),ps=db.products.filter(p=>p.ref===r.id&&!p.recipe)
   return head('主题设计','每行一个主题，自动分配独立 SPU。已有商品会保留创建时的底图版本。',chooseRef())+
-  `<div class="split"><div class="panel work"><div class="between"><h2>${esc(r.name)}</h2><span class="tag">${b?'底图 '+b.id:'仅原图参考'}</span></div>
-    <div class="canvas">${pic(b?.file||r.original)}</div>${b?'<p>已锁定这张底图，新主题可以复用。</p>':'<p class="alert">当前可规划商品。确认首版底图后，才可导出主题 AI 任务。</p>'}${next(2,'管理底图')}</div>
-    <div class="panel work"><h2>新建主题</h2>
-    <div class="row">${themes.map(([name],i)=>btn('preset',name,'','mini','data-id="'+i+'"')).join('')}</div>
+  `<div class="Maxwell-split"><div class="Maxwell-panel Maxwell-work"><div class="Maxwell-between"><h2>${esc(r.name)}</h2><span class="Maxwell-tag">${b?'底图 '+b.id:'仅原图参考'}</span></div>
+    <div class="Maxwell-canvas">${pic(b?.file||r.original)}</div>${b?'<p>已锁定这张底图，新主题可以复用。</p>':'<p class="Maxwell-alert">当前可规划商品。确认首版底图后，才可导出主题 AI 任务。</p>'}${next(2,'管理底图')}</div>
+    <div class="Maxwell-panel Maxwell-work"><h2>新建主题</h2>
+    <div class="Maxwell-row">${themes.map(([name],i)=>btn('preset',name,'','Maxwell-mini','data-id="'+i+'"')).join('')}</div>
     ${area('theme','主题名称',state.draft,'每行一个，可写「高山营地 | 胸前松林徽章」',2)}
     ${area('brief','图案、部位与配色',state.brief,'例如 胸前居中，袖带沿用原色，字体沿弧线排列。',4)}
-    <div class="row">${btn('art','附图案参考','plus','mini')}${state.art?pic(state.art,'图案参考','miniature')+act('clearArt','取消图案参考','x'):''}</div>
+    <div class="Maxwell-row">${btn('art','附图案参考','plus','Maxwell-mini')}${state.art?pic(state.art,'图案参考','Maxwell-miniature')+act('clearArt','取消图案参考','x'):''}</div>
     <p>图案参考会随这批主题一起打包。使用前请确认素材来源。</p>
-    <div class="fill">${btn('create','创建商品草稿','plus','primary')}</div>
-    <hr><div class="between"><h2>本版型商品 · ${ps.length}</h2>${ps.some(x=>x.bid)?btn('designAll','下载整批任务','down','mini'):''}</div>
-    ${ps.length?ps.slice().reverse().map(p=>`<div class="line"><div><b>${esc(p.theme)}</b><p>${p.id} · ${p.bid||'等待底图'}</p></div>${p.bid?act('designPack','下载主题任务包','down','data-id="'+p.id+'"'):''}${act('openProd','打开商品','arrow','data-id="'+p.id+'"')}</div>`).join(''):'<p>创建后可在这里查看每个 SPU。</p>'}
+    <div class="Maxwell-fill">${btn('create','创建商品草稿','plus','Maxwell-primary')}</div>
+    <hr><div class="Maxwell-between"><h2>本版型商品 · ${ps.length}</h2>${ps.some(x=>x.bid)?btn('designAll','下载整批任务','down','Maxwell-mini'):''}</div>
+    ${ps.length?ps.slice().reverse().map(p=>`<div class="Maxwell-line"><div><b>${esc(p.theme)}</b><p>${p.id} · ${p.bid||'等待底图'}</p></div>${p.bid?act('designPack','下载主题任务包','down','data-id="'+p.id+'"'):''}${act('openProd','打开商品','arrow','data-id="'+p.id+'"')}</div>`).join(''):'<p>创建后可在这里查看每个 SPU。</p>'}
     </div></div>`
 }
 function matrix(p){
   let vs
-  try{vs=POD.variants(p,true)}catch(e){return '<p class="tip">'+esc(e.message)+'</p>'}
-  return `<div class="between"><h3>销售组合 · ${specs(p).length} 个 SKU</h3><span class="meta">取消勾选可排除缺码</span></div>
-    <div class="scroll"><table><thead><tr><th>启用</th><th>SKU</th><th>颜色</th><th>尺码</th></tr></thead><tbody>
+  try{vs=POD.variants(p,true)}catch(e){return '<p class="Maxwell-tip">'+esc(e.message)+'</p>'}
+  return `<div class="Maxwell-between"><h3>销售组合 · ${specs(p).length} 个 SKU</h3><span class="Maxwell-meta">取消勾选可排除缺码</span></div>
+    <div class="Maxwell-scroll"><table><thead><tr><th>启用</th><th>SKU</th><th>颜色</th><th>尺码</th></tr></thead><tbody>
     ${vs.map(v=>`<tr><td><input type="checkbox" aria-label="${v.sku}" data-sku="${v.sku}" ${p.exclude.includes(v.sku)?'':'checked'}></td><td>${v.sku}</td><td>${esc(v.c.label)}</td><td>${esc(v.s.label)}</td></tr>`).join('')}</tbody></table></div>`
 }
 function goods(){
   const p=product()
   if(!p)return empty('先创建一个主题','创建商品草稿后，系统会分配 SPU。',next(3,'去主题设计'))
   const b=pinned(p)
-  const media=p.media.map((m,i)=>`<div class="media">
-    <div class="line"><button data-action="viewMedia" data-id="${m.id}">${pic(m.file)}</button><div><b>${m.id} · ${m.role} · ${esc(m.color||'通用')}</b>
+  const media=p.media.map((m,i)=>`<div class="Maxwell-media">
+    <div class="Maxwell-line"><button data-action="viewMedia" data-id="${m.id}">${pic(m.file)}</button><div><b>${m.id} · ${m.role} · ${esc(m.color||'通用')}</b>
     <p>${size(m.file)} · ${m.ok?'已选用':'候选'}</p></div>
     ${i?act('earlier','向前移动','up','data-id="'+m.id+'"'):''}${act('viewMedia','编辑与审核','edit','data-id="'+m.id+'"')}</div>
     ${m.role==='印花稿'?'':field('url','图片 HTTPS 直链',m.url,'https://…','data-media="'+m.id+'"')+field('alt','图片描述',m.alt,'说明衣服颜色和视角','data-media="'+m.id+'"')}</div>`).join('')
   return head('商品与规格','按颜色和尺码生成 SKU。一个商品可关联多张展示图和独立图稿。',chooseProduct())+
-  `<div class="split even"><section class="panel work"><div class="line">${pic(b?.file||ref().original)}<div><h2>${esc(p.theme)}</h2><p>${p.id} · ${p.bid||'等待确认底图'}</p></div>${act('openTheme','查看主题说明','book')}</div>
+  `<div class="Maxwell-split Maxwell-even"><section class="Maxwell-panel Maxwell-work"><div class="Maxwell-line">${pic(b?.file||ref().original)}<div><h2>${esc(p.theme)}</h2><p>${p.id} · ${p.bid||'等待确认底图'}</p></div>${act('openTheme','查看主题说明','book')}</div>
     <div id="productform">
       ${field('title','Shopify 商品标题',p.title,'输入店铺使用的名称')}
-      <div class="pair">${field('price','售价（店铺币种）',p.price,'如 39.90') }${field('supplier','供应商款号（选填）',p.supplier,'基础款编号')}</div>
+      <div class="Maxwell-pair">${field('price','售价（店铺币种）',p.price,'如 39.90') }${field('supplier','供应商款号（选填）',p.supplier,'基础款编号')}</div>
       ${field('colors','颜色代码与名称',p.colors,'如 NV=Navy, WH=White')}
       ${field('sizes','尺码',p.sizes,'如 S, M, L, XL')}
       <p>逗号分隔，代码用于 SKU，等号后是顾客看到的名称。此处生成颜色与尺码的全部组合。</p>
     </div>
     <div id="matrix">${matrix(p)}</div>
-    <label class="check"><input type="checkbox" name="rights" ${p.rights?'checked':''}>已核对本款原图、人物、文字和图案的使用权限</label>
-    <div class="fill">${next(5,'查看批量导出')}</div></section>
-    <section class="panel work"><div class="between"><h2>图像与印花稿</h2>${p.recipe?btn('reopenUS','编辑订单与设计','edit','mini'):b?btn('designPack','下载 AI 任务','down','mini','data-id="'+p.id+'"'):next(2,'去确认底图')}</div>
+    <label class="Maxwell-check"><input type="checkbox" name="rights" ${p.rights?'checked':''}>已核对本款原图、人物、文字和图案的使用权限</label>
+    <div class="Maxwell-fill">${next(5,'查看批量导出')}</div></section>
+    <section class="Maxwell-panel Maxwell-work"><div class="Maxwell-between"><h2>图像与印花稿</h2>${p.recipe?btn('reopenUS','编辑订单与设计','edit','Maxwell-mini'):b?btn('designPack','下载 AI 任务','down','Maxwell-mini','data-id="'+p.id+'"'):next(2,'去确认底图')}</div>
     <p>先填写颜色，再为每种颜色回传主图。共享视图可选通用，印花稿会单独存放。更换图片时新增记录并取消选用旧版。</p>
-    ${b?btn('addMedia','回传图片','up','primary'):''}
-    ${media||'<div class="placeholder">'+ic('image',36)+'<p>等待回传，原图不会作为成品导出。</p></div>'}
+    ${b?btn('addMedia','回传图片','up','Maxwell-primary'):''}
+    ${media||'<div class="Maxwell-placeholder">'+ic('image',36)+'<p>等待回传，原图不会作为成品导出。</p></div>'}
     </section></div>`
 }
 function selected(){return db.products.filter(p=>state.checked.has(p.id))}
@@ -287,20 +292,20 @@ function batch(){
   if(!db.products.length)return empty('还没有商品草稿','从素材库选择服装，再到主题设计为它分配 SPU。',next(1,'打开素材库'))
   const ps=selected(),ready=ps.length>0&&ps.every(p=>!POD.issues(db,p).length)
   return head('批量导出','选中要一起打包的 SPU。新商品按 Shopify 草稿导入，工作台不连接店铺。',btn('checks','下载检查清单','down'))+
-  `<div class="split export"><div class="panel work"><div class="between"><h2>商品检查</h2>${btn('all','全选 / 清空','','mini')}</div>
+  `<div class="Maxwell-split Maxwell-export"><div class="Maxwell-panel Maxwell-work"><div class="Maxwell-between"><h2>商品检查</h2>${btn('all','全选 / 清空','','Maxwell-mini')}</div>
     ${db.products.map(p=>{
       const errs=POD.issues(db,p)
-      return `<div class="batchitem"><div class="line">
+      return `<div class="Maxwell-batchitem"><div class="Maxwell-line">
       <input type="checkbox" aria-label="选择 ${p.id}" data-select="${p.id}" ${state.checked.has(p.id)?'checked':''}>
       ${pic(POD.sales(p)[0]?.file||pinned(p)?.file||db.refs.find(r=>r.id===p.ref).original)}
-      <div><b>${esc(p.title||p.theme)}</b><p>${p.id} · ${specs(p).length} SKU · ${POD.sales(p).length} 张展示图</p></div>${btn('openProd','编辑','edit','mini','data-id="'+p.id+'"')}</div>
-      ${errs.length?'<p class="alert">'+esc(errs.join(' / '))+'</p>':'<p class="ok">本地字段检查通过，仍需验证公网直链与 Shopify 导入预览。</p>'}</div>`
+      <div><b>${esc(p.title||p.theme)}</b><p>${p.id} · ${specs(p).length} SKU · ${POD.sales(p).length} 张展示图</p></div>${btn('openProd','编辑','edit','Maxwell-mini','data-id="'+p.id+'"')}</div>
+      ${errs.length?'<p class="Maxwell-alert">'+esc(errs.join(' / '))+'</p>':'<p class="Maxwell-ok">本地字段检查通过，仍需验证公网直链与 Shopify 导入预览。</p>'}</div>`
     }).join('')}</div>
-    <aside class="panel work"><h2>本批次</h2>
+    <aside class="Maxwell-panel Maxwell-work"><h2>本批次</h2>
     <dl><dt>商品</dt><dd>${ps.length} SPU</dd><dt>规格</dt><dd>${ps.flatMap(specs).length} SKU</dd><dt>展示</dt><dd>${ps.flatMap(POD.sales).length} 张</dd></dl>
-    <div class="fill">${btn('assets','选用图片与内部清单 ZIP','down','','') }${btn('inventory','SKU 清单 CSV','down') }</div>
+    <div class="Maxwell-fill">${btn('assets','选用图片与内部清单 ZIP','down','','') }${btn('inventory','SKU 清单 CSV','down') }</div>
     <hr><h2>Shopify</h2><p>仅用于新建草稿。请先验证每个链接无需登录即可读取对应图片，避免覆盖店内同名商品。</p>
-    <div class="fill">${btn('shop','Shopify 草稿 CSV','down','primary',ready?'':'disabled') }${btn('deliver','完整交付包 ZIP','box','',ready?'':'disabled')}</div>
+    <div class="Maxwell-fill">${btn('shop','Shopify 草稿 CSV','down','Maxwell-primary',ready?'':'disabled') }${btn('deliver','完整交付包 ZIP','box','',ready?'':'disabled')}</div>
     <p>${!ps.length?'请至少选中一款商品。':ready?'含展示图、图稿、内部清单及一份批量商品 CSV。':'解决所选商品的提示项后可导出平台文件。'}</p>
     <p>工厂模板、印区、打样和订单履约需另外核实。</p></aside></div>`
 }
@@ -316,7 +321,7 @@ function taskPack(r,ps=[]){
   const refs=Array.isArray(r)?r.slice():[r]
   function job(key,prompt,file,meta,art){
     const source='source.'+POD.ext(file),refName=art?'motif.'+POD.ext(art):''
-    const spec={author:'maxwell',id:key,source,refName,...meta,prompt}
+    const spec={author:'Maxwell',id:key,source,refName,...meta,prompt}
     files.push([key+'/'+source,POD.bytes(file)],[key+'/prompt.txt',prompt],[key+'/task.json',JSON.stringify(spec,null,2)])
     if(art)files.push([key+'/'+refName,POD.bytes(art)])
     jobs.push([key,meta.ref,meta.base,meta.spu,meta.color,meta.stage,meta.mode,key+'/'+source,prompt])
@@ -344,25 +349,25 @@ function taskPack(r,ps=[]){
     }
   }
   files.push(['jobs.csv',POD.csv([['任务','参考素材','底图版本','SPU','颜色','阶段','模式','输入文件','计划提示词'],...jobs])],
-    ['README.txt','maxwell POD Studio\n每个文件夹是一项独立任务。把 source、可选 motif 和 prompt.txt 交给有权使用的图像工具。请按目录名和版本保存结果，回传工作台并记录实际工具和提示词。task.json 只记录计划。本包仅供本地交接，请勿公开包含的私人素材。'])
-  download((ps.length===1?ps[0].id:refs.length===1?refs[0].id:'maxwell')+(ps.length?'-design':'-blank')+'.zip',makeZip(files))
+    ['README.txt','Maxwell POD Studio\n每个文件夹是一项独立任务。把 source、可选 motif 和 prompt.txt 交给有权使用的图像工具。请按目录名和版本保存结果，回传工作台并记录实际工具和提示词。task.json 只记录计划。本包仅供本地交接，请勿公开包含的私人素材。'])
+  download((ps.length===1?ps[0].id:refs.length===1?refs[0].id:'Maxwell')+(ps.length?'-design':'-blank')+'.zip',makeZip(files))
 }
 function delivery(platform){
   const ps=selected()
   if(!ps.length)throw Error('请先选择商品。')
   const files=[['assets.csv',POD.csv(POD.manifest(db,ps))],
     ['checks.csv',POD.csv(checks(ps))],
-    ['README.txt','maxwell · POD Studio\nimages 为选用的店铺图，artwork 为选用的独立图稿，均保持原始字节。assets.csv 含未选用记录以供追溯，未选用文件不打包。若包含 shopify-draft.csv，仅此文件用于新商品导入。印花稿需按供应商要求核实，包内文件不自动发往工厂。']]
+    ['README.txt','Maxwell · POD Studio\nimages 为选用的店铺图，artwork 为选用的独立图稿，均保持原始字节。assets.csv 含未选用记录以供追溯，未选用文件不打包。若包含 shopify-draft.csv，仅此文件用于新商品导入。印花稿需按供应商要求核实，包内文件不自动发往工厂。']]
   if(platform)files.push(['shopify-draft.csv',POD.csv(POD.shopify(db,ps),false)])
   const valid=ps.filter(p=>specs(p).length)
   if(valid.length)files.push(['sku.csv',POD.csv(POD.skuRows(valid))])
   for(const p of ps){
     const b=pinned(p)
-    const record={author:'maxwell',SPU:p.id,ref:p.ref,theme:p.theme,instructions:p.brief,recipe:p.recipe,base:b&&{id:b.id,mode:b.mode,tool:b.tool,time:b.time,prompt:b.prompt,exact:b.exact}}
+    const record={author:'Maxwell',SPU:p.id,ref:p.ref,theme:p.theme,instructions:p.brief,recipe:p.recipe,base:b&&{id:b.id,mode:b.mode,tool:b.tool,time:b.time,prompt:b.prompt,exact:b.exact}}
     files.push(['records/'+p.id+'.json',JSON.stringify(record,null,2)])
     for(const m of p.media.filter(m=>m.ok))files.push([(m.role==='印花稿'?'artwork/':'images/')+POD.mediaName(p,m),POD.bytes(m.file)])
   }
-  download(platform?'maxwell-delivery.zip':'maxwell-local.zip',makeZip(files))
+  download(platform?'Maxwell-delivery.zip':'Maxwell-local.zip',makeZip(files))
 }
 const checks=ps=>[['SPU','主题','SKU 数','选用展示图','Shopify 本地待办','生产核对'],...ps.map(p=>[p.id,p.theme,specs(p).length,POD.sales(p).length,POD.issues(db,p).join(' / ')||'需在店铺预览确认','另核供应商模板、图稿、工艺、印区和样品'])]
 function pick(multiple=false,accept='image/jpeg,image/png,image/webp'){
@@ -403,7 +408,7 @@ function editRef(){
     ${field('name','名称',r.name,'','required') }${select('kind','类型',kinds.map(k=>[k,label[k]]),r.kind)}
     ${area('keep','保留结构',r.keep,'',2,'required') }${area('remove','移除图案',r.remove,'',2,'required')}
     ${field('tint','可改色区域',r.tint)}${area('hint','特别说明',r.hint,'',2)}
-    <button class="btn primary">保存说明</button></form>`)
+    <button class="Maxwell-btn Maxwell-primary">保存说明</button></form>`)
   $('#refEdit').onsubmit=e=>{
     e.preventDefault();Object.assign(r,Object.fromEntries(new FormData(e.target)));state.filter=categories[0];state.search='';dialog.close();save();render()
   }
@@ -411,18 +416,18 @@ function editRef(){
 function compareAll(){
   const r=ref()
   const versions=[{id:r.id,mode:'原始参考图',file:r.original},...r.blanks]
-  pop(esc(r.name)+' · 版型对比',`<div class="reviewbar"><p>拖动倍率，在任一图片上移动鼠标，同步查看三处相同位置。</p><label>倍率 <input type="range" name="scale" min="1" max="4" step=".25" value="1"><output>1×</output></label></div>
-    <div class="triple">${versions.map((v,i)=>`<article><h3>${esc(v.mode)} <small>${v.id}</small></h3>
-      <div class="pan">${pic(v.file,v.mode)}</div><div class="between"><p>${size(v.file)} px</p>
-      ${i?btn('getBlank','保存 PNG','down','mini','data-id="'+v.id+'"'):''}</div></article>`).join('')}</div>`,true)
-  dialog.classList.add('comparison')
+  pop(esc(r.name)+' · 版型对比',`<div class="Maxwell-reviewbar"><p>拖动倍率，在任一图片上移动鼠标，同步查看三处相同位置。</p><label>倍率 <input type="range" name="scale" min="1" max="4" step=".25" value="1"><output>1×</output></label></div>
+    <div class="Maxwell-triple">${versions.map((v,i)=>`<article><h3>${esc(v.mode)} <small>${v.id}</small></h3>
+      <div class="Maxwell-pan">${pic(v.file,v.mode)}</div><div class="Maxwell-between"><p>${size(v.file)} px</p>
+      ${i?btn('getBlank','保存 PNG','down','Maxwell-mini','data-id="'+v.id+'"'):''}</div></article>`).join('')}</div>`,true)
+  dialog.classList.add('Maxwell-comparison')
   const scale=modal.querySelector('[name="scale"]')
-  const images=modal.querySelectorAll('.pan img')
+  const images=modal.querySelectorAll('.Maxwell-pan img')
   scale.oninput=()=>{
     images.forEach(img=>img.style.transform='scale('+scale.value+')')
     modal.querySelector('output').textContent=scale.value+'×'
   }
-  for(const pan of modal.querySelectorAll('.pan')){
+  for(const pan of modal.querySelectorAll('.Maxwell-pan')){
     pan.onpointermove=e=>{
       const box=pan.getBoundingClientRect()
       images.forEach(img=>img.style.transformOrigin=((e.clientX-box.x)*100/box.width)+'% '+((e.clientY-box.y)*100/box.height)+'%')
@@ -431,11 +436,11 @@ function compareAll(){
 }
 function showBlank(b){
   const r=ref()
-  pop('底图核对 · '+b.id,`<div class="compare"><figure>${pic(r.original)}<figcaption>原图 · ${size(r.original)}</figcaption></figure><figure>${pic(b.file)}<figcaption>${esc(b.mode)} · ${size(b.file)}</figcaption></figure></div>
+  pop('底图核对 · '+b.id,`<div class="Maxwell-compare"><figure>${pic(r.original)}<figcaption>原图 · ${size(r.original)}</figcaption></figure><figure>${pic(b.file)}<figcaption>${esc(b.mode)} · ${size(b.file)}</figcaption></figure></div>
     <p>核对轮廓、接缝、布纹、褶皱、残留旧标、遮挡与画幅。确认后可供后续主题复用，已绑定商品不会随新版变化。</p>
-    ${Math.abs(r.original.w/r.original.h-b.file.w/b.file.h)>.02?'<p class="alert">宽高比发生变化，请核对是否裁掉衣物。</p>':''}
+    ${Math.abs(r.original.w/r.original.h-b.file.w/b.file.h)>.02?'<p class="Maxwell-alert">宽高比发生变化，请核对是否裁掉衣物。</p>':''}
     <details><summary>${b.exact?'实际提示词':'计划提示词'} · ${esc(b.tool||'工具未记录')}</summary><pre>${esc(b.prompt)}</pre></details>
-    <div class="row">${btn('getBlank','下载底图','down','','data-id="'+b.id+'"')}${b.ok?'<b class="ok">已确认</b>':btn('approveBlank','确认这版底图','check','primary','data-id="'+b.id+'"')}</div>`,true)
+    <div class="Maxwell-row">${btn('getBlank','下载底图','down','','data-id="'+b.id+'"')}${b.ok?'<b class="Maxwell-ok">已确认</b>':btn('approveBlank','确认这版底图','check','Maxwell-primary','data-id="'+b.id+'"')}</div>`,true)
 }
 async function intake(isBase,existing){
   const r=ref(),p=product(),file=existing?.file||await readFile((await pick())[0])
@@ -446,15 +451,15 @@ async function intake(isBase,existing){
   const promptFor=code=>isBase?POD.blankPrompt(r):POD.designPrompt(r,p,pinned(p),cs.find(c=>c.code===code)?.label)
   const options=cs.map(c=>[c.code,c.code+' / '+c.label])
   if(def&&!cs.find(c=>c.code===def))options.unshift([def,'未启用 · '+def])
-  pop(isBase?'回传底图':'图片记录 · '+p.id,`<form id="record"><div class="line">${pic(file)}<div><b>${esc(file.name)}</b><p>${size(file)}</p></div>${existing?btn('getMedia','下载','down','mini','type="button" data-id="'+existing.id+'"'):''}</div>
-    <details><summary>放大核对图片</summary>${pic(file,'','reviewpic')}</details>
-    ${!isBase?`<div class="pair">${select('role','图片用途',roles,existing?.role||'主图')}${select('color','适用颜色',[['','通用'],...options],def)}</div>
+  pop(isBase?'回传底图':'图片记录 · '+p.id,`<form id="record"><div class="Maxwell-line">${pic(file)}<div><b>${esc(file.name)}</b><p>${size(file)}</p></div>${existing?btn('getMedia','下载','down','Maxwell-mini','type="button" data-id="'+existing.id+'"'):''}</div>
+    <details><summary>放大核对图片</summary>${pic(file,'','Maxwell-reviewpic')}</details>
+    ${!isBase?`<div class="Maxwell-pair">${select('role','图片用途',roles,existing?.role||'主图')}${select('color','适用颜色',[['','通用'],...options],def)}</div>
     ${field('place','图稿部位 / 备注',existing?.place||'','例如 前胸，供应商模板版本')}
-    <label class="check"><input type="checkbox" name="ok" ${existing?.ok?'checked':''}>已核对图案、文字、版型和工艺表现，选用此图</label>`:''}
+    <label class="Maxwell-check"><input type="checkbox" name="ok" ${existing?.ok?'checked':''}>已核对图案、文字、版型和工艺表现，选用此图</label>`:''}
     ${field('tool','实际使用工具',existing?.tool||'','尚未核实可留空')}
     ${area('prompt','提示词记录',existing?.prompt??promptFor(def),'实际输入内容',5)}
-    <label class="check"><input type="checkbox" name="exact" ${existing?.exact?'checked':''}>已核对并记录实际提示词，未勾选只记为计划</label>
-    <button class="btn primary">保存记录</button></form>`)
+    <label class="Maxwell-check"><input type="checkbox" name="exact" ${existing?.exact?'checked':''}>已核对并记录实际提示词，未勾选只记为计划</label>
+    <button class="Maxwell-btn Maxwell-primary">保存记录</button></form>`)
   const form=$('#record')
   if(!isBase&&!existing){
     let edited=false
@@ -488,13 +493,13 @@ function guide(){
     ['关联图像与 SKU','填写颜色和尺码，取消不可售组合。每种颜色回传选用主图，其他视图共用 SPU。生产图稿另存。'],
     ['批量导出','打包本地成图，托管后填入 HTTPS 直链，再导出一份 Shopify 草稿 CSV。导入预览通过后仍需单独核对工厂模板及履约。']
   ]
-  pop('maxwell  /  POD 工作流',lines.map(([t,d],i)=>`<button class="guide" data-go="${i+1}"><b>0${i+1}</b><div><h3>${t}</h3><p>${d}</p></div>${ic('right')}</button>`).join('')+'<p>作者 maxwell · v0.3 · 工作台离线运行，未接入图像服务和店铺。点击任意步骤可前往对应页面。</p>')
+  pop('Maxwell  /  POD 工作流',lines.map(([t,d],i)=>`<button class="Maxwell-guide" data-go="${i+1}"><b>0${i+1}</b><div><h3>${t}</h3><p>${d}</p></div>${ic('right')}</button>`).join('')+'<p>作者 Maxwell · v0.3 · 工作台离线运行，未接入图像服务和店铺。点击任意步骤可前往对应页面。</p>')
 }
 function backup(){
   pop('本地工作区',`<p>${inMemory?'目前只有内存临时副本，请下载备份。':'数据保存在当前浏览器的本地存储。移动文件、清除缓存或更换浏览器前，请导出备份。'}</p>
     <p>${db.refs.length} 份素材 · ${db.products.length} 个商品。备份内含原始图像，请妥善保管。</p>
-    <div class="row">${btn('backupFile','下载完整备份','down','primary')}${btn('restore','从备份恢复','up')}</div>
-    <hr>${btn('referenceCsv','下载素材清单 CSV','down')}<p>maxwell POD Studio · 本地版 0.3</p>`)
+    <div class="Maxwell-row">${btn('backupFile','下载完整备份','down','Maxwell-primary')}${btn('restore','从备份恢复','up')}</div>
+    <hr>${btn('referenceCsv','下载素材清单 CSV','down')}<p>Maxwell POD Studio · 本地版 0.4</p>`)
 }
 function validate(data){
   function assert(ok){if(!ok)throw Error('备份格式或关联不正确，未覆盖工作区。')}
@@ -543,7 +548,7 @@ async function doAction(a,key){
     case 'reopenUS':return openDesign(p)
     case 'guide':return guide()
     case 'backup':return backup()
-    case 'backupFile':return download('maxwell-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(db),'application/json')
+    case 'backupFile':return download('Maxwell-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(db),'application/json')
     case 'restore':return restore()
     case 'referenceCsv':return asCsv('references.csv',[['素材','名称','视图','尺寸','保留','清理','色区','重点区 x y w h (%)','备注'],...db.refs.map(x=>[x.id,x.name,x.kind,size(x.original),x.keep,x.remove,x.tint,JSON.stringify(x.rects),x.hint])])
     case 'close':return dialog.close()
@@ -552,9 +557,9 @@ async function doAction(a,key){
       const list=matches()
       if(!list.length)throw Error('请先选择有结果的分类。')
       pop('批量底图任务',`<p>按当前筛选范围列出素材，沿用每张图已设置的模式和复查区。仅打包，不会调用 AI。</p>
-        <div>${btn('bulkAll','全选 / 清空','','mini')}</div>
-        <div class="bulklist">${list.map(x=>`<label class="line"><input type="checkbox" data-source="${x.id}" ${r===x?'checked':''}>${pic(x.original)}<div><b>${x.id} · ${esc(x.name)}</b><p>${x.mode} · ${label[x.kind]} ${US.cached(x)?'· 已有底图':''} ${POD.low(x)?'· 低清':''}</p></div></label>`).join('')}</div>
-        ${btn('bulkDownload','下载所选任务 ZIP','down','primary')}`)
+        <div>${btn('bulkAll','全选 / 清空','','Maxwell-mini')}</div>
+        <div class="Maxwell-bulklist">${list.map(x=>`<label class="Maxwell-line"><input type="checkbox" data-source="${x.id}" ${r===x?'checked':''}>${pic(x.original)}<div><b>${x.id} · ${esc(x.name)}</b><p>${x.mode} · ${label[x.kind]} ${US.cached(x)?'· 已有底图':''} ${POD.low(x)?'· 低清':''}</p></div></label>`).join('')}</div>
+        ${btn('bulkDownload','下载所选任务 ZIP','down','Maxwell-primary')}`)
       return
     }
     case 'bulkAll':{
@@ -572,7 +577,7 @@ async function doAction(a,key){
     case 'mark':state.mark=!state.mark;$('#inspect').innerHTML=inspector();return
     case 'zoom':{
       const file=state.step===2&&state.compare&&active()?active().file:r.original
-      return pop(esc(r.name)+' · '+size(file),pic(file,'','full'),true)
+      return pop(esc(r.name)+' · '+size(file),pic(file,'','Maxwell-full'),true)
     }
     case 'compareAll':return compareAll()
     case 'compare':state.compare=!state.compare;break
@@ -610,7 +615,7 @@ async function doAction(a,key){
     case 'designPack':return taskPack(r,[db.products.find(x=>x.id===key)])
     case 'designAll':return taskPack(r,db.products.filter(x=>x.ref===r.id&&x.bid))
     case 'openProd':state.prod=key;state.ref=product().ref;return goto(4)
-    case 'openTheme':return pop(esc(p.theme),`${p.art?pic(p.art,'','full'):''}<pre>${esc(p.brief)}</pre><p>底图版本 · ${p.bid||'等待底图'}</p>`)
+    case 'openTheme':return pop(esc(p.theme),`${p.art?pic(p.art,'','Maxwell-full'):''}<pre>${esc(p.brief)}</pre><p>底图版本 · ${p.bid||'等待底图'}</p>`)
     case 'addMedia':return intake(false)
     case 'viewMedia':return intake(false,m)
     case 'getMedia':return download(POD.mediaName(p,m),POD.bytes(m.file),'image/'+POD.ext(m.file))
@@ -668,8 +673,8 @@ main.addEventListener('change',e=>{
   if(el.name==='rights'){p.rights=el.checked;save()}
   if(sku){
     p.exclude=el.checked?p.exclude.filter(x=>x!==sku):[...p.exclude,sku]
-    const pos=$('.scroll').scrollTop
-    save();$('#matrix').innerHTML=matrix(p);$('.scroll').scrollTop=pos
+    const pos=$('.Maxwell-scroll').scrollTop
+    save();$('#matrix').innerHTML=matrix(p);$('.Maxwell-scroll').scrollTop=pos
   }
   if(select){el.checked?state.checked.add(select):state.checked.delete(select);render()}
 })

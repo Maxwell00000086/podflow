@@ -1,3 +1,4 @@
+// Maxwell · POD Studio offline bundler
 // Package a completely offline file. Only --private includes the owner's local reference images.
 const fs = require('node:fs')
 const path = require('node:path')
@@ -43,7 +44,10 @@ const src=read('index.html').replace('<link rel="stylesheet" href="src/studio.cs
   .replace('id="seed">[]',()=> 'id="seed">'+JSON.stringify(refs).replaceAll('<','\\u003c'))
   .replace(/<script src="(src\/[\w.]+)"><\/script>/g,(_,file)=>'<script>'+read(file).replaceAll('</script','<\\/script')+'</script>')
 if (src.includes('src="src/')||src.includes('href="src/')||personal&&!src.includes('data:image/jpeg;base64,')) throw Error('Check assets')
-const dest=desktop?'dist/desktop/app/index.html':personal?'maxwell.html':'dist/maxwell.html'
+const check=process.argv.indexOf('--check')
+const base=check<0?'dist/Maxwell':path.relative('.',process.argv[check+1]||'')
+if(check>=0&&!/^[.]local[/\\]desktop-check-[a-f0-9]{32}$/.test(base))throw Error('Unexpected check directory')
+const dest=desktop?path.join(base,'app','index.html'):personal?'maxwell.html':'dist/maxwell.html'
 fs.mkdirSync(path.dirname(dest),{recursive:true})
 fs.writeFileSync(dest,src)
-console.log(dest,refs.length,'references · author maxwell')
+console.log(dest,refs.length,'references · author Maxwell')

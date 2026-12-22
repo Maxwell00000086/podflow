@@ -1,4 +1,4 @@
-// maxwell · all test data fictional, no network
+// Maxwell · all test data fictional, no network
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const P=require('../src/core.js')

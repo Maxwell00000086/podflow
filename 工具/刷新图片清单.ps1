@@ -1,4 +1,4 @@
-# maxwell POD Studio
+# Maxwell POD Studio
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 Add-Type -AssemblyName System.Drawing
@@ -26,5 +26,28 @@ $rows=@(foreach($f in Get-ChildItem -LiteralPath "$root/04_成图" -Recurse -Fil
 })
 if(!$rows.Count -or $tasks.Count){throw "成图或任务缺失 $($tasks.Keys)"}
 if(!(Test-Path "$root/06_CSV")){New-Item -ItemType Directory -Path "$root/06_CSV"|Out-Null}
-$rows | Export-Csv -LiteralPath "$root/06_CSV/图片清单.csv" -Encoding utf8BOM
+# Maxwell · keep private prompts and references out of the desktop feed.
+$gallery=[ordered]@{
+ schema=1
+ images=@(foreach($r in $rows){
+  [ordered]@{
+   id=$r.图片编号; product=$r.商品型号; role=$r.用途; revision=$r.版本
+   path=$r.图片路径.Replace('\','/'); sha=$r.文件SHA256.ToLowerInvariant()
+   review=$r.审核状态; size=$r.尺寸像素; created=$r.生成时间
+  }
+ })
+}
+$token=[guid]::NewGuid().ToString('N')
+$dir="$root/06_CSV"
+try{
+ $rows | Export-Csv -LiteralPath "$dir/$token.csv.tmp" -Encoding utf8BOM
+ $gallery | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$dir/$token.json.tmp" -Encoding utf8NoBOM
+ [IO.File]::Move("$dir/$token.csv.tmp","$dir/图片清单.csv",$true)
+ [IO.File]::Move("$dir/$token.json.tmp","$dir/Maxwell-gallery.json",$true)
+}finally{
+ foreach($suffix in 'csv','json'){
+  $temp="$dir/$token.$suffix.tmp"
+  if(Test-Path -LiteralPath $temp){Remove-Item -LiteralPath $temp}
+ }
+}
 Write-Output "已核对 $($rows.Count) 张，未关联 0 张"

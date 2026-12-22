@@ -1,4 +1,4 @@
-// maxwell POD Studio | Windows x64
+// Maxwell POD Studio | Windows x64
 using System;
 using System.IO;
 using System.Reflection;
@@ -8,10 +8,10 @@ using System.Windows.Forms;
 using System.Drawing;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
-[assembly:AssemblyTitle("maxwell POD Studio")]
-[assembly:AssemblyProduct("maxwell POD Studio")]
-[assembly:AssemblyCompany("maxwell")]
-[assembly:AssemblyVersion("0.3.0.0")]
+[assembly:AssemblyTitle("Maxwell POD Studio")]
+[assembly:AssemblyProduct("Maxwell POD Studio")]
+[assembly:AssemblyCompany("Maxwell")]
+[assembly:AssemblyVersion("0.4.0.0")]
 
 sealed class Studio : Form {
   readonly WebView2 web = new WebView2();
@@ -24,10 +24,12 @@ sealed class Studio : Form {
   [STAThread]
   static void Main(){
     SetProcessDPIAware();
+    #if !CHECK_BUILD
     using(var current = Process.GetCurrentProcess()){
       foreach(var other in Process.GetProcessesByName(current.ProcessName)){
         using(other){
           if(other.Id == current.Id || other.SessionId != current.SessionId) continue;
+          try{if(!String.Equals(other.MainModule.FileName,Application.ExecutablePath,StringComparison.OrdinalIgnoreCase))continue;}catch{continue;}
           var h = other.MainWindowHandle;
           if(h == IntPtr.Zero) continue;
           if(IsIconic(h)) ShowWindowAsync(h,9);
@@ -36,13 +38,14 @@ sealed class Studio : Form {
         }
       }
     }
+    #endif
     Application.EnableVisualStyles();
     Application.SetCompatibleTextRenderingDefault(false);
     Application.Run(new Studio());
   }
 
   Studio(){
-    Text="maxwell POD Studio";
+    Text="Maxwell POD Studio";
     Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     StartPosition=FormStartPosition.CenterScreen;
     MinimumSize=new Size(820,600);
@@ -68,27 +71,27 @@ sealed class Studio : Form {
       core.Settings.IsStatusBarEnabled=false;
       core.Settings.AreDefaultContextMenusEnabled=false;
       core.Settings.IsZoomControlEnabled=true;
-      core.Settings.IsWebMessageEnabled=false;
+      // Maxwell · a portable copy owns its own feed. dist/Maxwell uses the source workspace.
+      string appHome=AppDomain.CurrentDomain.BaseDirectory;
+      string repo=Path.GetFullPath(Path.Combine(appHome,"..",".."));
+      string project=File.Exists(Path.Combine(appHome,"tools","agent.cjs"))?appHome:
+        File.Exists(Path.Combine(repo,"tools","agent.cjs"))?repo:appHome;
+#if CHECK_BUILD
+      project=Path.Combine(appHome,"sandbox");
+#endif
+      new MaxwellBridge(core,host,project);
       core.NewWindowRequested+=(s,e)=>e.Handled=true;
-      core.NavigationStarting+=(s,e)=>{if(!e.Uri.StartsWith("https://"+host+"/index.html",StringComparison.Ordinal))e.Cancel=true;};
+      core.NavigationStarting+=(s,e)=>{if(e.Uri.Split('#')[0]!="https://"+host+"/index.html")e.Cancel=true;};
       core.DownloadStarting+=Save;
 #if CHECK_BUILD
       core.NavigationCompleted+=async(s,e)=>{
-        for(int i=0;i<60;i++){
-          await System.Threading.Tasks.Task.Delay(160);
-          var count=await core.ExecuteScriptAsync("document.querySelectorAll('dialog[open] .pan img').length");
-          if(count=="3"){
-            await core.ExecuteScriptAsync("document.querySelector('dialog').close(); document.querySelector('nav button[data-go=\\\"3\\\"]').click();");
-            await System.Threading.Tasks.Task.Delay(900);
-            using(var stream=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"verify.png")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
-            File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"verify.txt"),await core.ExecuteScriptAsync("JSON.stringify([document.querySelectorAll('#catlist .topic').length,document.getElementById('proof').width])"));
-            break;
-          }
-        }
+        try{await MaxwellCheck.Run(core,appHome);}
+        catch(Exception x){File.WriteAllText(Path.Combine(appHome,"error.txt"),x.ToString());}
         Close();
       };
 #endif
       var start=Array.IndexOf(Environment.GetCommandLineArgs(),"--themes")>=0?"themes":"review";
+      if(Array.IndexOf(Environment.GetCommandLineArgs(),"--agents")>=0)start="agents";
       core.Navigate("https://"+host+"/index.html#"+start);
     }catch(Exception ex){
 #if CHECK_BUILD

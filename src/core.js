@@ -1,4 +1,4 @@
-/* maxwell POD Studio · offline domain logic */
+/* Maxwell POD Studio · offline domain logic */
 (function(root){
 'use strict'
 const id=n=>String(n).padStart(3,'0')

@@ -1,4 +1,4 @@
-// maxwell · Reference notes in upload order. Coordinates are percentages of the original image.
+// Maxwell · Reference notes in upload order. Coordinates are percentages of the original image.
 // Rectangles identify areas for review, never supplier cut lines or pixel-accurate masks.
 module.exports = [
   ['开襟赛车夹克','单品','立领、金色绗缝内里、双侧拉链、斜拼接、罗纹和悬空投影','双肩文字、双胸章、袖章、头盔、桥梁与领标图案','衣身、滚边、袖片、罗纹分色，保留高光','左右胸分别排版，禁止跨越敞开的拉链。',[[24,25,24,22],[53,26,21,22],[23,58,19,20],[54,54,22,17],[10,31,14,27],[75,31,15,27]]],

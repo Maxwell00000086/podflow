@@ -1,4 +1,4 @@
-/* maxwell · reusable designs and order-scoped personalization */
+/* Maxwell · reusable designs and order-scoped personalization */
 (function(root){
 'use strict'
 const catalog=typeof module==='undefined'?root.US_CATALOG:require('./catalog.js')
