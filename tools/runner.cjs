@@ -5,6 +5,7 @@ const {run,check,validId,filesAt,verified}=require('./agent.cjs')
 const system=require('./providers.cjs')
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex')
 const batch=require('../src/batch.js')
+const pool=require('./queue.cjs'),guard=Symbol('PODFLOW batch lock')
 const here=path.resolve(__dirname,'..')
 function location(root,...parts){return filesAt(root,[require('./agent.cjs').store(root),...parts])}
 function mark(root,id){return location(root,'jobs',validId(id)+'.stop')}
@@ -46,7 +47,7 @@ function writeOnce(file,data){
   if(fs.existsSync(file)){check(sha(fs.readFileSync(file))===sha(data),'同编号文件内容不同，已保留原件。');return}
   fs.writeFileSync(file,data,{flag:'wx'})
 }
-function register(root,job,file,started,refresh=refreshList){
+function prepare(root,job,file,started){
   const bytes=fs.readFileSync(file),ext=format(bytes)
   check(['png','jpg'].includes(ext)&&bytes.length<=25*1024*1024,'返回的图片不适合自动登记。')
   check(sha(bytes)!==job.sourceHash,'返回内容与输入完全相同，未登记为新图。')
@@ -57,15 +58,21 @@ function register(root,job,file,started,refresh=refreshList){
     [id,job.spu||job.source.split('-').slice(0,2).join('-'),job.stage==='blank'?'底图候选':'主题候选',job.variant?'A'+job.variant.split('/')[0].padStart(3,'0'):'A001','PODFLOW Agent',job.prompt,job.source,job.speed?'Codex CLI · 请求 '+job.model+' / '+job.speed:'Codex CLI',started,'沿用原图',rel,job.duplicate?'同批重复，已退回':'候选，待审核',job.duplicate?'重复文件 '+job.duplicate:'已记录发送给 Codex 的实际指令，未核实图像工具内部改写。']]
   writeOnce(dest,bytes)
   writeOnce(sheet,csv(rows))
-  refresh(root)
+  return id
+}
+async function register(root,job,file,started,refresh=refreshList){
+  const id=prepare(root,job,file,started)
+  await refresh(root)
   verified(root,id)
   return id
 }
 function refreshList(root){
   const bin=system.find('pwsh')
   check(bin,'未找到 PowerShell 7。')
-  const proc=cp.spawnSync(bin.exe,['-NoProfile','-NonInteractive','-File',path.join(root,'工具','刷新图片清单.ps1')],{cwd:root,windowsHide:true,timeout:180000})
-  check(proc.status===0,'候选文件与记录已保存，图片清单刷新未通过。请核对后点击重新登记，无需再次出图。')
+  return new Promise((resolve,reject)=>{
+    cp.execFile(bin.exe,['-NoProfile','-NonInteractive','-File',path.join(root,'工具','刷新图片清单.ps1')],{cwd:root,windowsHide:true,timeout:180000},
+      e=>e?reject(Error('候选文件与记录已保存，图片清单刷新未通过。请核对后点击重新登记，无需再次出图。')):resolve())
+  })
 }
 function exclusive(root,id){
   const folder=location(root,'runs')
@@ -97,49 +104,182 @@ function nextJob(root,source,id){
   const index=location(root,'flows',space,key)
   fs.mkdirSync(index,{recursive:true})
   const now=new Date().toISOString()
-  const j={id,schema:1,space,spu,context,title,color,brief,status:'queued',agent:'',done:0,total:1,created:now,updated:now,images:[],history:[]}
+  const j={id,schema:1,batch:source.id,space,spu,context,title,color,brief,status:'queued',agent:'',done:0,total:1,created:now,updated:now,images:[],history:[]}
   const target=location(root,'jobs',validId(id)+'.json')
   fs.writeFileSync(target,JSON.stringify(j),{flag:'wx'})
   fs.writeFileSync(filesAt(index,[id+'.job']),'',{flag:'wx'})
 }
-async function executeBatch(root,req,provider=system){
-  let profile=null
-  if(req.op==='execute'&&(req.model||req.speed||req.fastConfirmed)){
-    profile=require('./speed.cjs').assertSelection(req,await provider.fastest())
+function queueFile(root,id){return location(root,'runs',validId(id),'queue.json')}
+function control(root,id,round,kind){return location(root,'runs',validId(id),validId(round)+'.'+kind)}
+function readQueue(root,id){
+  const file=queueFile(root,id)
+  if(!fs.existsSync(file))return null
+  const q=JSON.parse(fs.readFileSync(file,'utf8'))
+  check(q.id===id&&q.schema===1&&validId(q.round),'批次记录无效。')
+  return q
+}
+function saveQueue(root,q){
+  const target=queueFile(root,q.id)
+  fs.mkdirSync(path.dirname(target),{recursive:true})
+  const tmp=target+'.'+crypto.randomUUID()+'.tmp'
+  fs.writeFileSync(tmp,JSON.stringify(q),{flag:'wx'})
+  fs.renameSync(tmp,target)
+}
+function controlJob(root,req){
+  const j=run(root,['show',validId(req.id)]),id=j.batch||j.id
+  const q=readQueue(root,id)
+  if(!q){
+    check(req.op==='stop'&&j.status==='running'&&j.provider,'当前没有可停止的自动任务')
+    fs.writeFileSync(mark(root,j.id),'stop')
+    return
   }
-  if(req.op!=='execute'||req.stage!=='design'){
-    check(!req.quantity||req.quantity===1,'只有商品设计支持多张。')
-    return executeJob(root,req,provider,null,profile)
+  check(q.state==='running'&&req.round===q.round,'此轮已经结束或已更换，请刷新进度。')
+  fs.writeFileSync(control(root,id,q.round,req.op),req.op)
+}
+function recipe(source,plans,req){
+  const hash=data=>{
+    check(typeof data==='string'&&/^data:image\/(png|jpeg|webp);base64,/.test(data)&&data.length<36*1024*1024,'请检查底图与图案附件。')
+    const bytes=Buffer.from(data.slice(data.indexOf(',')+1),'base64')
+    check(bytes.length>12&&bytes.length<=25*1024*1024,'单张附件须小于等于 25 MB')
+    format(bytes)
+    return sha(bytes)
   }
-  const source=run(root,['show',validId(req.id)])
-  check(source.status==='queued'&&!source.purpose,'该任务不允许批量执行。')
-  const plans=batch.plans(source.brief,req.quantity??1)
-  if(plans.length>1)check(source.space&&source.id.length<=58,'请在当前工作区新建图片任务。')
-  const seen=new Map()
-  const info=provider.probeOne(req.provider)
-  let result
+  const art=req.art?hash(req.art):''
+  const key=sha(JSON.stringify([source.space,source.spu,source.context,source.color,req.source,hash(req.input),art,plans.map(v=>v.prompt)]))
+  return {key,art}
+}
+function remainingPlans(root,source,plans,previous,seen){
+  const pending=[]
   for(const plan of plans){
     const id=plan.index===1?source.id:source.id+plan.suffix
-    if(plan.index>1)nextJob(root,source,id)
-    result=await executeJob(root,{...req,id},provider,{plan,seen,batchId:source.id,info},profile)
-    if(result.status!=='done')break
+    if(!fs.existsSync(location(root,'jobs',validId(id)+'.json'))){pending.push(plan);continue}
+    const j=run(root,['show',id])
+    check(j.space===source.space&&j.spu===source.spu&&j.context===source.context&&j.brief===source.brief,'该编号已被其他设计使用。')
+    if(j.status==='queued'&&!j.provider){
+      check(id===source.id||previous&&j.batch===source.id,'候选编号已占用。')
+      pending.push(plan);continue
+    }
+    check(previous&&j.batch===source.id&&j.variant===plan.index+'/'+plans.length&&j.recipe===previous.recipe,'任务记录不属于本批，请勿重复提交。')
+    // A stale coordinator cannot attest to an interrupted model call. Never spend again on that index.
+    const file=location(root,'runs',id,'candidate.bin')
+    if(j.status==='running'){
+      run(root,[fs.existsSync(file)?'block':'fail',id,'--agent',j.agent,'--note','上一轮意外中断，此编号不会自动重发。请核对已有候选。'])
+    }
+    if(j.status==='done'){
+      const item=verified(root,j.images[0])
+      seen.set(item.sha.toLowerCase(),item.id)
+    }else if(fs.existsSync(file)&&!j.duplicate){
+      seen.set(sha(fs.readFileSync(file)),'PODFLOW-AI-'+id)
+    }
   }
-  return result
+  return pending
+}
+async function executeBatch(root,req,provider=system){
+  if(req.op==='stop'||req.op==='pause')return controlJob(root,req)
+  const resume=req.op==='continueBatch'
+  let profile=null
+  if((req.op==='execute'||resume)&&(req.model||req.speed||req.fastConfirmed)){
+    profile=require('./speed.cjs').assertSelection(req,await provider.fastest())
+  }
+  if(!resume&&(req.op!=='execute'||req.stage!=='design')){
+    check((!req.quantity||req.quantity===1)&&(!req.workers||req.workers===1)&&!req.width,'只有商品设计支持多张。')
+    return executeJob(root,req,provider,null,profile)
+  }
+  check(req.provider==='codex'&&req.stage==='design'&&req.input&&/^(MX|PODFLOW)-\d+-B\d+$/.test(req.source)&&!req.extra?.length,'请确认 Codex 及商品底图。')
+  const id=validId(req.id),unlock=exclusive(root,id)
+  try{
+    const source=run(root,['show',id]),previous=readQueue(root,id)
+    if(req.parent)validId(req.parent)
+    check(!source.purpose&&(resume?req.resumeConfirmed===true&&previous&&previous.round===req.round:
+      source.status==='queued'&&!previous&&!source.batch),'请核对批次状态及续跑确认，不可重复提交。')
+    const plans=batch.plans(source.brief,req.quantity??1)
+    if(plans.length>1)check(source.space&&source.id.length<=58,'请在当前工作区新建图片任务。')
+    const {key,art}=recipe(source,plans,req)
+    if(resume)check(previous.recipe===key&&previous.total===plans.length,'底图、图案、构图或商品已变化，未续跑。')
+    const info=provider.probeOne('codex')
+    check(info.ready&&info.images,info.reason||'请检查 Codex 图像功能及 PowerShell 7。')
+    const seen=new Map(),pending=remainingPlans(root,source,plans,previous,seen)
+    check(pending.length&&(!resume||req.remaining===pending.length),'未派发数量已变化，请刷新后重新核对。')
+    const available=provider.capacity||pool.capacity
+    const {workers:budget,width}=pool.selection(req,pending.length,available)
+    const parallel=width?Math.max(1,Math.floor(budget/width)):budget
+    const workers=width?Math.min(budget,parallel*width):budget
+    const round=crypto.randomUUID()
+    const q={schema:1,id,round,recipe:key,art,source:req.source,total:plans.length,workers,width,parallel,
+      pid:process.pid,state:'running',sessions:0,threads:[],note:''}
+    saveQueue(root,q)
+    const registerOne=pool.registrar((...args)=>prepare(root,...args),()=> (provider.refreshList||refreshList)(root),image=>verified(root,image))
+    const stopped=()=>fs.existsSync(control(root,id,round,'stop'))
+    const paused=()=>fs.existsSync(control(root,id,round,'pause'))
+    let halt=false,issue,last
+    const halted=()=>halt||stopped()||paused()
+    const suspend=reason=>{halt=true;issue??=reason}
+    async function draw(plan,session=''){
+      const jobId=plan.index===1?id:id+plan.suffix
+      try{
+        if(plan.index>1&&!fs.existsSync(location(root,'jobs',jobId+'.json')))nextJob(root,source,jobId)
+        const group={plan,seen,batchId:id,info,round,workers,session,recipe:key,registerOne,stopped,suspend,guard}
+        const result=await executeJob(root,{...req,op:'execute',id:jobId},provider,group,profile)
+        if(result.status!=='done')suspend(result)
+        last=result
+        return result
+      }catch(e){suspend(e);throw e}
+    }
+    try{
+      if(!width)await pool.dispatch(pending,workers,available,halted,plan=>draw(plan))
+      else{
+        const groups=batch.groups(pending,width)
+        const runGroup=async plans=>{
+          const numbers=plans.map(p=>p.index)
+          const title='PODFLOW · '+id+' · '+numbers.join('/')
+          let submitted=false,thread=''
+          try{
+            const args={root,title,group:numbers,onFailure:suspend,stop:()=>stopped()||(!submitted&&halted()),
+              onThread:value=>{
+                check(!q.threads.some(x=>x.id===value),'Codex 返回了重复会话，未派发。')
+                thread=value;q.sessions++;q.threads.push({id:thread,items:numbers.join('、')});saveQueue(root,q)
+              },
+              submit:async value=>{
+                check(!submitted&&thread&&thread===value,'会话编号不符或重复派发。')
+                submitted=true
+                let done=0,failed=0
+                await pool.dispatch(plans,Math.min(width,workers),available,halted,async plan=>{
+                  const result=await draw(plan,thread)
+                  if(result.status==='done')done++;else failed++
+                  return result
+                })
+                return {done,failed,unsent:plans.length-done-failed}
+              }}
+            if(provider.session)await provider.session(args)
+            else{
+              const sessions=require('./sessions.cjs')
+              await sessions.supervise({...args,channel:sessions.open(system.find('codex'))})
+            }
+            check(submitted,'主会话未派发，不会自动重试。')
+            return {status:'done'}
+          }catch(e){suspend(e);throw e}
+        }
+        await pool.dispatch(groups,parallel,()=>Math.max(1,Math.floor(available()/width)),halted,runGroup)
+      }
+    }catch(e){suspend(e)}
+    q.state=stopped()?'stopped':paused()?'paused':halt?'failed':'finished'
+    q.note=q.state==='stopped'?'已停止，已发出的请求仍可能消耗额度。':q.state==='paused'?'已暂停派发，在途任务已结束。':
+      issue instanceof Error?safeMessage(issue):issue?.note||'本轮派发已结束。'
+    saveQueue(root,q)
+    if(issue instanceof Error&&q.state==='failed')throw issue
+    return issue||last
+  }finally{unlock()}
 }
 async function executeJob(root,req,provider=system,group=null,profile=null){
   const id=validId(req.id),get=()=>run(root,['show',id]),j=get()
   const rel=(act,...args)=>[act,id,'--agent',j.agent,...args]
-  if(req.op==='stop'){
-    check(j.status==='running'&&j.provider,'当前没有可停止的自动任务')
-    fs.writeFileSync(mark(root,id),'stop')
-    return
-  }
-  const unlock=exclusive(root,id)
+  if(req.op==='stop'||req.op==='pause')return controlJob(root,req)
+  const unlock=group?.guard===guard?()=>{}:exclusive(root,id)
   let claimed=false,work
   try{
     if(req.op==='recover'){
       check(j.status==='blocked'&&j.provider==='codex'&&j.stage!=='plan','只允许恢复已生成的候选图')
-      const image=register(root,j,location(root,'runs',id,'candidate.bin'),j.attempt)
+      const image=await register(root,j,location(root,'runs',id,'candidate.bin'),j.attempt,provider.refreshList)
       run(root,rel('resume'))
       if(j.duplicate)return run(root,rel('fail','--image',image,'--note','候选图与本批已有文件相同，已退回。'))
       return run(root,rel('finish','--image',image,'--note','候选图已补登记，等待审核。'))
@@ -170,6 +310,7 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
     if(profile)Object.assign(j,profile)
     if(group){
       j.batch=group.batchId;j.variant=group.plan.index+'/'+group.plan.total
+      Object.assign(j,{round:group.round,workers:String(group.workers),recipe:group.recipe,session:group.session})
     }
     j.prompt=promptFor(group?{...j,brief:group.plan.prompt}:j,!!req.art)
     run(root,rel('claim','--total',isPic?'4':'3','--note','环境已就绪，正在启动 '+info.name),j)
@@ -179,9 +320,11 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
       if(n<=step)return
       run(root,rel('progress','--done',String(n),'--note',note));step=n
     }
-    const stopped=()=>fs.existsSync(mark(root,id))
+    const stopped=group?.stopped||(()=>fs.existsSync(mark(root,id)))
+    check(!stopped(),'已按要求停止。')
     const response=await provider.execute({kind:stage,provider:req.provider,profile,files,input:j.prompt,cwd:work,stopped,
       timeout:isPic?900000:300000,onEvent:e=>{
+        if(e.failed||e.limited)group?.suspend()
         if(e.thread)log(1,'已建立独立会话。')
         if(e.started)log(2,isPic?'Codex 正在处理所选图片。':'正在编写文字方案。')
         if(e.drawing&&isPic)log(2,'图像工具正在处理。')
@@ -196,12 +339,14 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
     const candidate=saveCandidate(root,id,output)
     log(3,'已收到候选图，正在登记实际指令并核对图片清单。')
     const digest=sha(fs.readFileSync(candidate))
-    if(group?.seen.has(digest))j.duplicate=group.seen.get(digest)
+    if(group?.seen.has(digest)){
+      j.duplicate=group.seen.get(digest)
+      group.suspend()
+    }else if(group)group.seen.set(digest,'PODFLOW-AI-'+id)
     let image
-    try{image=register(root,j,candidate,attempt,provider.refreshList)}
+    try{image=await (group?group.registerOne(j,candidate,attempt):register(root,j,candidate,attempt,provider.refreshList))}
     catch(e){return run(root,rel('block','--note',safeMessage(e)),{result,duplicate:j.duplicate})}
     if(j.duplicate)return run(root,rel('fail','--image',image,'--note','与 '+j.duplicate+' 完全相同，已退回并停止本批。'),{duplicate:j.duplicate})
-    if(group)group.seen.set(digest,image)
     return run(root,rel('finish','--image',image,'--note','收到 1 张候选图，等待人工审核。'),{result})
   }catch(e){
     if(claimed)return run(root,rel('fail','--note',safeMessage(e)))

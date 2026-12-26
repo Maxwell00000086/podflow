@@ -43,7 +43,7 @@ sealed partial class PODFLOWBridge {
   }
   async void RunStep(Request request){
     bool web=request.op=="shopfiles"||request.op=="webref"||request.op=="webimage";
-    bool probe=request.op=="detect",start=request.op=="execute"||request.op=="recover";
+    bool probe=request.op=="detect",start=request.op=="execute"||request.op=="continueBatch"||request.op=="recover";
     if(probe&&detecting)return;
     if(start&&starting){
       core.PostWebMessageAsJson(json.Serialize(new{type="runIssue",message="已有任务在运行，新需求保留在列表中。"}));

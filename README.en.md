@@ -1,6 +1,6 @@
 # PODFLOW
 
-**By [Maxwell](https://github.com/Maxwell00000086) · Windows x64 · v0.8.0 · [MIT](LICENSE)**
+**By [Maxwell](https://github.com/Maxwell00000086) · Windows x64 · v0.9.0 · [MIT](LICENSE)**
 
 [简体中文](README.md) · [Download source](https://github.com/Maxwell00000086/podflow/archive/refs/heads/main.zip)
 
@@ -26,7 +26,7 @@ To try the interface without a desktop build, open `index.html` in Edge or Chrom
 
 1. **A · 素材库** — Import a garment photo. Add references from images, a product CSV, or a public product page.
 2. **B · 版型底图** — Mark the old artwork for removal. Keep the fabric color or use a neutral white blank. Check seams, sleeves, folds, texture and light before approval.
-3. **C · 主题设计** — Choose a theme, add personal text or design notes, and select 1, 2, 4, 8 or a custom count of 1–100 images per design. Review each result for visual similarity and garment distortion.
+3. **C · 主题设计** — Choose a theme, add personal text or design notes, and select 1, 2, 4, 8 or a custom count of 1–300 images per design. Review each result for visual similarity and garment distortion.
 4. **D · 商品与规格** — Group designs as color variants of one product or use **Agent 进度 → 本批分款** to turn selected images into separate product drafts. Each product has an SPU, and each sellable combination has its own SKU.
 5. **E · 批量导出** — Download both WebP and PNG. Upload one set to Shopify Files, match the public HTTPS image URLs, and check the product details. Start with a small import using `shopify-draft.csv`.
 
@@ -34,7 +34,9 @@ One design in two colors and three sizes makes six SKUs. The two image formats a
 
 ## Execution and data
 
-- Desktop jobs run sequentially and reuse the approved blank. Each image gets its own prompt and record. A failed, stopped or byte-for-byte duplicate result halts the batch. After the first image, remaining time is estimated from the current batch.
+- In step C, open the Codex design dialog and choose **100 张 · 25 × 4** for 25 named Codex sessions with 4 image jobs each. The preview shows how many groups and images can run at once. The local estimate changes with available resources. Account and service limits still apply.
+- Sequential mode is the default. Direct parallel mode starts a separate temporary Codex job for each image. Grouped mode adds a persistent coordinator conversation per group using experimental [Codex App Server](https://learn.chatgpt.com/docs/app-server) tools. Each coordinator consumes additional model allowance. Its only production action is dispatching its assigned group once. Use **Agent 进度 → 主会话记录** to open the corresponding conversation in a compatible desktop app.
+- All modes reuse the approved blank. Each image gets a separate prompt and record. On failure or a duplicate, new work stops and active requests can finish. Pause drains current jobs. Stop attempts cancellation. Confirming a resume sends only items that were never dispatched. Review failed and blocked jobs separately.
 - Optional acceleration depends on the models and speeds available to your account. The app asks before applying it to the current batch. It can use more Codex allowance without shortening the image rendering step.
 - Online tasks send the selected attachments and instructions to the chosen provider. Product references and the optional read-only Shopify Files lookup also require network access. PODFLOW does not publish listings or place fulfillment orders.
 - The public source starts with an empty library. Personal images, credentials, project backups and production records stay out of the repository. Back up your workspace before moving it or restoring another backup.

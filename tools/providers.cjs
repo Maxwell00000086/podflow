@@ -83,6 +83,7 @@ async function fastest(){
 }
 async function environment(){
   const report=detect()
+  report.capacity=require('./queue.cjs').capacity()
   const codex=report.agents.find(a=>a.id==='codex')
   report.acceleration=codex?.images&&codex?.ready?await fastest():null
   return report
@@ -109,6 +110,7 @@ function event(line){
   if(x.type==='item.started'&&x.item?.type==='image_generation')return {drawing:true}
   if(x.type==='turn.completed')return {complete:true}
   if(x.type==='result'&&!x.is_error&&typeof x.result==='string')return {complete:true,result:x.result}
+  if(x.type==='error'&&/rate.?limit|usage.?limit|quota|429/i.test(x.message||x.error?.message||''))return {limited:true}
   if(x.type==='turn.failed'||x.type==='result'&&x.is_error)return {failed:true}
 }
 function execute({provider,kind,files,input,cwd,onEvent,stopped,timeout,profile}){
@@ -133,6 +135,7 @@ function execute({provider,kind,files,input,cwd,onEvent,stopped,timeout,profile}
       if(e.thread)thread=e.thread
       if(e.complete)complete=true
       if(e.failed)failed=true
+      if(e.limited)stop('服务暂时受限，已停止补位。请在 Codex 检查额度。')
       try{onEvent(e)}catch{stop('写入任务进度失败')}
     }
     task.stdout.setEncoding('utf8')

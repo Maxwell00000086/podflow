@@ -39,7 +39,7 @@ function newProduct(db,r,theme,brief,art){
 }
 // PODFLOW · Maxwell · stage all approved designs before changing the current workspace.
 function seriesDrafts(db,r,b,entries,parent){
-  if(!b?.ok||!r?.blanks.includes(b)||!entries.length||entries.length>100)throw Error('请选择有效白模和成图。')
+  if(!b?.ok||!r?.blanks.includes(b)||!entries.length||entries.length>300)throw Error('请选择有效白模和成图。')
   if(parent&&(parent.ref!==r.id||parent.bid!==b.id))throw Error('原商品的白模已更改。')
   const used=new Set(db.products.flatMap(p=>p.media.map(m=>m.job).filter(Boolean)))
   const temp={...db,defaultRef:'',products:db.products.slice()}

@@ -56,10 +56,14 @@ const PODFLOWFeed=(()=>{
   }
   function galleryView(){
     const j=active(),ids=j?.images||[], current=images.filter(i=>ids.includes(i.id))
-    const visible=mode==='all'?images:current
+    const summary=PODFLOWBatch.summary(j,jobs)
+    const batchIds=new Set(summary?.all.flatMap(v=>v.images)||[])
+    const batchImages=images.filter(i=>batchIds.has(i.id))
+    const visible=mode==='all'?images:mode==='batch'&&summary?batchImages:current
     const missing=ids.filter(id=>!images.some(i=>i.id===id))
     return `<div class="PODFLOW-between PODFLOW-albumhead"><h2>生产图片</h2>
       <div class="PODFLOW-toggle"><button data-podflow="all" aria-pressed="${mode==='all'}" class="${mode==='all'?'PODFLOW-current':''}">本流程 ${images.length}</button>
+      ${summary?`<button data-podflow="batch" aria-pressed="${mode==='batch'}" class="${mode==='batch'?'PODFLOW-current':''}">本批 ${batchImages.length}</button>`:''}
       <button data-podflow="job" aria-pressed="${mode==='job'}" class="${mode==='job'?'PODFLOW-current':''}" ${j?'':'disabled'}>本任务 ${current.length}</button></div></div>
       ${missing.length?`<p class="PODFLOW-alert">清单暂缺 ${esc(missing.join(' / '))}</p>`:''}
       ${visible.length?`<div class="PODFLOW-photos">${visible.map(i=>`<button class="PODFLOW-shot" data-podflow="view" data-key="${esc(i.id)}">
@@ -97,7 +101,11 @@ const PODFLOWFeed=(()=>{
     if(content){
       const top=$('.PODFLOW-tasklist')?.scrollTop||0
       const focus=content.contains(document.activeElement)?document.activeElement.dataset:null
+      const old=content.querySelector('.PODFLOW-threads[open]')
+      const offset=old?.querySelector('div')?.scrollTop||0
       content.innerHTML=body()
+      const current=content.querySelector('.PODFLOW-threads')
+      if(old&&current&&current.dataset.batch===old.dataset.batch){current.open=true;current.querySelector('div').scrollTop=offset}
       if(focus)Array.from(content.querySelectorAll('[data-podflow]')).find(x=>x.dataset.podflow===focus.podflow&&x.dataset.key===focus.key)?.focus({preventScroll:true})
       $('.PODFLOW-tasklist').scrollTop=top
     }
@@ -126,7 +134,10 @@ const PODFLOWFeed=(()=>{
     images=data.images.filter(i=>visible.has(i.id)&&/^[0-9a-f]{64}$/.test(i.sha)).sort((a,b)=>Date.parse(b.created)-Date.parse(a.created))
     issues=data.issues;root=data.root;problem='';received=lastHeartbeat=Date.now()
     if(queued){selectedId=queued;queued=''}
+    if(mode==='job'&&jobs.find(j=>j.id===selectedId&&j.queue?.total>1&&j.queue.state==='running')&&
+        !jobs.some(j=>j.batch===selectedId&&j.status==='done'))mode='batch'
     const selected=jobs.find(j=>j.id===selectedId)
+    if((selected?.queue||selected?.provider)&&$('#toast')?.textContent==='正在启动执行器。')$('#toast').hidden=true
     const running=jobs.find(j=>j.batch&&j.batch===selected?.batch&&j.status==='running')
     if(running&&selected?.status==='done'&&mode==='job')selectedId=running.id
     if(!jobs.some(j=>j.id===selectedId))selectedId=''
@@ -174,7 +185,7 @@ const PODFLOWFeed=(()=>{
       if(podflow==='view')return showPhoto(key)
       if(podflow==='enlarge')return $('.PODFLOW-detail').classList.toggle('PODFLOW-real')
       if(podflow==='select'){selectedId=key;mode='job'}
-      if(podflow==='all'||podflow==='job')mode=podflow
+      if(podflow==='all'||podflow==='batch'||podflow==='job')mode=podflow
       update()
     })
     document.addEventListener('error',e=>{

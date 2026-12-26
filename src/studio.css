@@ -563,3 +563,28 @@ nav .PODFLOW-live:before{position:absolute;right:0;top:calc(50% - 17px)}
 .PODFLOW-series span{display:flex;align-items:center;gap:8px;padding:12px;font-size:13px}
 .PODFLOW-series input{width:16px;height:16px;accent-color:#2858e7}
 .PODFLOW-series label:has(:checked){border-color:#2858e7;background:#f1f5ff}
+
+/* PODFLOW · Maxwell · parallel dispatch and live batch progress */
+.PODFLOW-dispatch,.PODFLOW-monitor{display:grid;gap:12px;padding:16px;border:1px solid #cddbee;border-radius:12px;background:#f6f9ff;color:#223d68;font-size:13px}
+.PODFLOW-dispatch[hidden],.PODFLOW-dispatch [hidden]{display:none}
+.PODFLOW-modes{display:flex;gap:10px;flex-wrap:wrap}
+.PODFLOW-modes label{flex:1 1 96px}
+.PODFLOW-modes label:first-child{flex:1.55 1 134px}
+.PODFLOW-modes select{width:100%;padding:9px;font-size:13px}
+.PODFLOW-dispatch strong{font-size:13px;line-height:1.5;font-weight:650;color:#1949b8}
+.PODFLOW-dispatch small,.PODFLOW-monitor small{line-height:1.55;color:#536889;font-size:12px}
+#PODFLOW-hundred{font-size:12px;font-weight:650;border-radius:7px;padding:7px 10px;background:#e1ebff;color:#1949b8}
+#PODFLOW-hundred:hover{background:#cbddff}
+.PODFLOW-monitor{margin:14px 0}
+.PODFLOW-monitor progress{display:block;width:100%;height:9px;accent-color:var(--PODFLOW-blue)}
+.PODFLOW-statline{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.PODFLOW-statline div{color:#4d6384;font-size:12px}
+.PODFLOW-statline b{display:block;font:650 21px/1.5 var(--PODFLOW-data);color:#153e8d}
+.PODFLOW-monitor p,.PODFLOW-monitor .PODFLOW-row{margin:0}
+.PODFLOW-result p code{white-space:normal;overflow-wrap:anywhere}
+.PODFLOW-albumhead{flex-wrap:wrap;gap:8px}
+@media(max-width:580px){.PODFLOW-statline{grid-template-columns:repeat(2,1fr)}}
+.PODFLOW-threads>div{max-height:185px;overflow:auto;margin-top:9px}
+.PODFLOW-threads button{display:flex;width:100%;align-items:center;justify-content:space-between;padding:10px 6px;border-top:1px solid #dfe7f4;color:#334a70;font-size:12px;text-align:left;gap:8px}
+.PODFLOW-threads b{color:#1949b8;font-weight:600;white-space:nowrap}
+.PODFLOW-threads button:hover{background:#e2ebfc}

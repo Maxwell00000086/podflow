@@ -15,7 +15,8 @@ const layouts=[
  ['切片拼景','将场景切为错落的不规则色面，把环境细节和近景局部交替排列。两袖独立安放相反方向的切片。']
 ]
 const treatments=['延续选定的画风，突出明暗层次','用稠密与疏朗的刻线表现运动','让透光剪影与柔和反光形成反差','用大块平涂及精细的植物状边饰组织细节','缩减明度层次，加强暗部同色纹样','让边缘呈现套色版画的颗粒与飞白','以对照尺度的几何轮廓提炼主题','把场景物象转译为精密的装饰线稿','利用反射和倒影形成第二条视觉线索','将同源微型图纹藏在大色块中']
-const max=layouts.length*treatments.length
+const stories=['','聚焦主题发生前的准备与期待，用道具和环境细节暗示即将出现的主角。','表现事件过后的余韵，以现场留下的轨迹和远景呼应主题。']
+const max=layouts.length*treatments.length*stories.length
 function production(stage){
   const intro='PODFLOW 制图任务。直接执行本张图片编辑，沿用已给定的要求和素材，不重复制作已有白模，不搜索参考资料，不输出方案或中间图。'
   return intro+(stage==='blank'?'仅按本次要求清理版型，交付一张底图。':'将指定的主题与构图完整落实到当前版型，禁止把画面简化为单纯贴字。输出前检查领口、袖口、腋下分离、布纹、褶皱和指定文字，保持原图真实质感。')
@@ -29,7 +30,7 @@ function plans(brief,value=1){
   if(typeof brief!=='string'||!brief.trim())throw Error('请填写本次设计要求。')
   const used=[]
   return Array.from({length:n},(_,i)=>{
-    const [label,design]=layouts[i%layouts.length],finish=treatments[Math.floor(i/layouts.length)]
+    const [label,design]=layouts[i%layouts.length],finish=treatments[Math.floor(i/layouts.length)%treatments.length]+stories[Math.floor(i/(layouts.length*treatments.length))]
     const name=n===1?'原构图':label+' · '+finish
     const instructions=['同批设计不重复。保持服装版型、分袖结构、指定文字和主题画风，避免只换字、换色、镜像或轻微移动图案。每次只输出一张完整商品图，不生成拼图或对比板。']
     if(n>1){
@@ -39,6 +40,37 @@ function plans(brief,value=1){
     used.push(name)
     return {index:i+1,total:n,name,suffix:n>1?'-V'+String(i+1).padStart(3,'0'):'',prompt:[brief.trim(),...instructions].join('\n')}
   })
+}
+function distribution(total,mode,per,limit,capacity){
+  quantity(total)
+  const ceiling=Math.max(1,Math.min(capacity||1,total,128))
+  const width=mode==='sessions'?Math.min(total,per):0
+  const count=width?Math.ceil(total/width):0
+  const max=width?Math.min(count,Math.max(1,Math.floor(ceiling/width))):ceiling
+  const parallel=mode==='serial'?1:Math.min(max,limit||max)
+  const workers=Math.min(ceiling,parallel*(width||1))
+  return {width,count,parallel,workers,max}
+}
+function groups(plans,width){
+  if(!Number.isInteger(width)||width<1||width>8)throw Error('每个会话应分配 1 至 8 张。')
+  return Array.from({length:Math.ceil(plans.length/width)},(_,i)=>plans.slice(i*width,(i+1)*width))
+}
+function summary(job,jobs){
+  if(!job)return null
+  const owner=jobs.find(x=>x.id===(job.batch||job.id)&&x.space===job.space&&x.spu===job.spu&&x.context===job.context)
+  const q=owner?.queue
+  if(!q||q.total<2||q.total>max||q.id!==owner.id)return null
+  const all=jobs.filter(j=>j.batch===owner.id&&j.space===owner.space&&j.spu===owner.spu&&j.context===owner.context&&j.source===q.source&&j.variant)
+  const done=all.filter(j=>j.status==='done').length
+  const busy=q.state==='running'
+  const now=all.filter(j=>j.round===q.round)
+  const running=busy?now.filter(j=>j.status==='running').length:0
+  const pending=Math.max(0,q.total-all.length)
+  const failed=all.length-done-running
+  const durations=now.filter(j=>j.status==='done').map(j=>Date.parse(j.updated)-Date.parse(j.attempt)).filter(ms=>ms>0)
+  const mean=durations.reduce((a,b)=>a+b,0)/durations.length
+  const eta=busy&&mean&&q.workers&&running+pending?Math.ceil(Math.ceil((running+pending)/q.workers)*mean/60000):0
+  return {q,owner,done,busy,running,pending,failed,eta,all}
 }
 function progress(job,jobs){
   const total=Number(job?.variant?.split('/')[1])
@@ -59,7 +91,7 @@ function render(id,n=1){
   return `<fieldset class="PODFLOW-count" id="${id}"><legend>生成图片数量</legend>
     <div>${[...presets,'自定义'].map(x=>`<label><input type="radio" name="${id}-preset" value="${x}" ${x===n||custom&&x==='自定义'?'checked':''}><span>${x}</span></label>`).join('')}</div>
     <input type="number" aria-label="自定义图片数量" min="1" max="${max}" step="1" value="${custom?n:3}" required ${custom?'':'hidden disabled'}>
-    <small>每个设计 1–${max} 张 · 共用底图，按不同构图逐张生成</small></fieldset>`
+    <small>每个设计 1–${max} 张 · 共用底图，每张使用独立构图指令</small></fieldset>`
 }
 function read(el){
   const input=el.querySelector('input[type=number]')
@@ -67,7 +99,7 @@ function read(el){
   input.hidden=input.disabled=v!=='自定义'
   return quantity(input.disabled?v:input.value)
 }
-const api={presets,max,quantity,plans,render,read,production,progress}
+const api={presets,max,quantity,plans,render,read,production,progress,groups,summary,distribution}
 if(typeof module!=='undefined')module.exports=api
 else root.PODFLOWBatch=api
 })(globalThis)

@@ -8,8 +8,8 @@ const {run,store}=require('../tools/agent.cjs')
 const {executeBatch}=require('../tools/runner.cjs')
 test('批量数量边界与非重复创作指令',()=>{
   assert.deepEqual(batch.presets,[1,2,4,8])
-  for(const v of [null,0,1.2,101,-1,'','1e3','2.','2,3'])assert.throws(()=>batch.quantity(v))
-  for(const n of [1,2,4,8,5,100]){
+  for(const v of [null,0,1.2,301,-1,'','1e3','2.','2,3'])assert.throws(()=>batch.quantity(v))
+  for(const n of [1,2,4,8,5,100,300]){
     const plans=batch.plans('海岸 · 保持版型',String(n))
     assert.equal(plans.length,n)
     for(const k of ['name','suffix','prompt'])assert.equal(new Set(plans.map(p=>p[k])).size,n)
@@ -93,7 +93,7 @@ test('异常数量、白模多张均在调用前拦截，生成失败后不继�
   const {req,root,provider,list}=setup(t)
   let calls=0
   provider.execute=async()=>{calls++;throw Error('测试中断')}
-  for(const data of [{quantity:101},{quantity:0},{stage:'blank'},{stage:'plan'}])
+  for(const data of [{quantity:301},{quantity:0},{stage:'blank'},{stage:'plan'}])
     await assert.rejects(executeBatch(root,{...req,...data},provider))
   assert.equal(calls,0)
   const j=await executeBatch(root,{...req,quantity:8},provider)
@@ -180,4 +180,193 @@ test('仅按本次出图耗时预估余量，不混入其他任务或误报已�
   const first={...job,variant:'1/40',status:'done',attempt:'2026-12-01T12:00:00Z',updated:'2026-12-01T12:01:20Z'}
   assert.match(batch.progress(job,[first,job,{...first,batch:'other'}]),/1 \/ 40 张 · 平均 80 秒\/张 · 剩余约 52 分钟/)
   assert.match(batch.progress(job,[first,{...job,status:'blocked'}]),/已停止/)
+})
+
+// PODFLOW · Maxwell · deterministic local sessions. Complete out of order, never call an external service.
+const pool=require('../tools/queue.cjs')
+function simulation(t,{total=100,workers=8,width=4}={}){
+  const f=setup(t),{provider,root,req,log}=f
+  const stats={open:0,peak:0,groups:[],threads:0,parallel:0,refresh:0,locked:false,finished:[]}
+  const wait=ms=>new Promise(r=>setTimeout(r,ms))
+  Object.assign(req,{quantity:total,workers,width,sessionConfirmed:true,parallelConfirmed:true})
+  provider.capacity=()=>workers
+  provider.session=async({onThread,submit,group})=>{
+    const id=crypto.randomUUID()
+    stats.groups.push([id,group])
+    stats.parallel=Math.max(stats.parallel,++stats.threads)
+    onThread(id)
+    try{await submit(id)}finally{stats.threads--}
+  }
+  provider.execute=async call=>{
+    const index=Number(call.input.match(/第 (\d+) \/ /)[1])
+    log.push(index)
+    stats.peak=Math.max(stats.peak,++stats.open)
+    try{
+      if(f.before)await f.before(index,call)
+      await wait(index%4===1?35:3)
+      const thread=crypto.randomUUID()
+      const bytes=Buffer.concat([fs.readFileSync(call.files[0]),Buffer.from('fixture-'+(f.duplicate||index))])
+      fs.writeFileSync(path.join(root,thread),bytes)
+      stats.finished.push(index)
+      return {thread,result:'fixture-'+index}
+    }finally{stats.open--}
+  }
+  provider.generatedFile=id=>path.join(root,id)
+  const refresh=provider.refreshList
+  provider.refreshList=async base=>{
+    assert.equal(stats.locked,false)
+    stats.locked=true
+    stats.refresh++
+    try{await wait(2);refresh(base)}finally{stats.locked=false}
+  }
+  const queue=()=>JSON.parse(fs.readFileSync(path.join(root,'.podflow','runs',req.id,'queue.json')))
+  const control=op=>executeBatch(root,{op,id:req.id,round:queue().round},provider)
+  const resume=()=>({...req,op:'continueBatch',round:queue().round,resumeConfirmed:true,remaining:total-log.length,
+    workers:Math.min(workers,total-log.length),width:Math.min(width,total-log.length)})
+  return Object.assign(f,{stats,queue,control,resume})
+}
+test('100 张分成 25 个主会话，每组 4 个并发任务，乱序返回仍能核对 100 份 CSV 与主会话',async t=>{
+  const {req,root,provider,stats,list,log,queue}=simulation(t)
+  assert.equal((await executeBatch(root,req,provider)).status,'done')
+  const jobs=list()
+  assert.equal(jobs.length,100)
+  assert.equal(stats.groups.length,25)
+  assert.equal(new Set(stats.groups.map(a=>a[0])).size,25)
+  assert.ok(stats.groups.every(a=>a[1].length===4))
+  assert.equal(stats.peak,8)
+  assert.equal(stats.parallel,2)
+  assert.equal(stats.open,0)
+  assert.equal(new Set(log).size,100)
+  assert.notDeepEqual(log,stats.finished)
+  assert.ok(stats.refresh<=100)
+  assert.equal(queue().state,'finished')
+  const actual=[]
+  for(const j of jobs){
+    const task=run(root,['show',j.id])
+    actual.push(task)
+    const n=parseInt(task.variant)
+    assert.equal(task.session,stats.groups[Math.floor((n-1)/4)][0])
+    assert.ok(task.prompt.includes('第 '+n+' / 100 张'))
+    assert.equal(task.result,'fixture-'+n)
+    const [image]=task.images
+    assert.ok(fs.readFileSync(path.join(root,'04_成图','Agent',image+'.png')).toString().endsWith('fixture-'+n))
+    assert.ok(fs.readFileSync(path.join(root,'03_出图任务',image+'.csv'),'utf8').includes(task.prompt))
+    if(task.id===req.id)task.queue=queue()
+  }
+  actual.push({...actual[0],spu:'other'})
+  const s=batch.summary(actual[0],actual)
+  assert.equal(s.done,100)
+  assert.equal(s.pending+s.failed+s.running,0)
+  await assert.rejects(executeBatch(root,req,provider),/重复提交/)
+  assert.equal(log.length,100)
+})
+test('并发必须用户确认，容量上限、末组和旧客户端行为均受控',async t=>{
+  const {req,root,provider,log}=simulation(t)
+  for(const change of [{width:9},{workers:0},{workers:101},{workers:1.5},{parallelConfirmed:false},{sessionConfirmed:false},{provider:'claude'}])
+    await assert.rejects(executeBatch(root,{...req,...change},provider))
+  assert.equal(log.length,0)
+  assert.equal(pool.capacity(1,0),1)
+  assert.equal(pool.capacity(128,256*2**30),128)
+  assert.equal(pool.capacity(32,6*2**30),8)
+  assert.equal(batch.distribution(100,'sessions',4,0,128).parallel,25)
+  assert.equal(batch.distribution(100,'sessions',4,0,8).workers,8)
+  assert.equal(batch.distribution(2,'sessions',4,0,8).width,2)
+  assert.equal(batch.distribution(100,'pool',4,2,8).workers,2)
+  assert.equal(batch.groups(batch.plans('海洋',19),4).at(-1).length,3)
+  assert.equal(batch.groups(batch.plans('海洋',300),4).length,75)
+})
+test('暂停后让已发任务收尾，确认续跑只交付未派发序号，拒绝错版、误点与过期请求',async t=>{
+  const f=simulation(t,{total:13,workers:4,width:4})
+  const {req,root,provider,log,control,queue,resume,list}=f
+  f.before=async index=>{
+    if(index===4){
+      await assert.rejects(executeBatch(root,req,provider),/已有 Agent/)
+      await control('pause')
+    }
+  }
+  await executeBatch(root,req,provider)
+  assert.equal(queue().state,'paused')
+  assert.equal(log.length,4)
+  assert.ok(list().every(x=>x.status==='done'))
+  const again=resume()
+  for(const change of [{resumeConfirmed:false},{remaining:3},{quantity:10},{art:req.input},{source:'PODFLOW-001-B002'}])
+    await assert.rejects(executeBatch(root,{...again,...change},provider))
+  assert.equal(log.length,4)
+  await executeBatch(root,again,provider)
+  await assert.rejects(executeBatch(root,again,provider),/重复提交/)
+  assert.equal(queue().state,'finished')
+  assert.equal(log.length,13)
+  assert.equal(new Set(log).size,13)
+  assert.equal(list().length,13)
+  assert.equal(queue().sessions,3)
+})
+test('停止会通知所有运行中任务，不补位，续跑跳过已提交的失败编号',async t=>{
+  const f=simulation(t,{total:8,workers:3,width:0})
+  const {req,root,provider,log,queue,control,resume,list}=f
+  f.before=async index=>{if(index===3)await control('stop')}
+  await executeBatch(root,req,provider)
+  assert.equal(queue().state,'stopped')
+  assert.equal(log.length,3)
+  assert.ok(list().every(j=>j.status==='failed'))
+  const again=resume()
+  await executeBatch(root,again,provider)
+  assert.deepEqual(log,[1,2,3,4,5,6,7,8])
+  assert.equal(list().filter(j=>j.status==='done').length,5)
+})
+test('限流报错停止派发，在途成功结果仍登记，续跑可降低并发',async t=>{
+  const f=simulation(t,{total:7,workers:3,width:0})
+  const {req,root,provider,log,queue,resume,list}=f
+  f.before=async i=>{if(i===3)throw Error('服务暂时受限')}
+  await executeBatch(root,req,provider)
+  assert.equal(queue().state,'failed')
+  assert.equal(log.length,3)
+  assert.equal(list().filter(j=>j.status==='done').length,2)
+  await executeBatch(root,{...resume(),workers:1},provider)
+  assert.equal(queue().workers,1)
+  assert.equal(list().filter(j=>j.status==='done').length,6)
+  assert.equal(log.length,7)
+})
+test('多条并发返回同一图片只保留一个合格项，跨轮次仍能识别重复',async t=>{
+  const f=simulation(t,{total:8,workers:4,width:0})
+  f.duplicate='same'
+  const {req,root,provider,log,list,resume}=f
+  await executeBatch(root,req,provider)
+  assert.equal(list().filter(j=>j.status==='done').length,1)
+  const start=log.length
+  await executeBatch(root,{...resume(),workers:1},provider)
+  assert.equal(log.length,start+1)
+  assert.equal(list().filter(j=>j.status==='done').length,1)
+  assert.equal(list().filter(j=>j.duplicate).length,log.length-1)
+})
+test('清单写入失败后可以重新登记已有图片，无额外制图',async t=>{
+  const f=simulation(t,{total:5,workers:2,width:0})
+  const {req,root,provider,log,list}=f
+  const refresh=provider.refreshList
+  provider.refreshList=async()=>{throw Error('清单受阻')}
+  await executeBatch(root,req,provider)
+  assert.equal(log.length,2)
+  assert.ok(list().every(j=>j.status==='blocked'))
+  provider.refreshList=refresh
+  for(const j of list())await executeBatch(root,{op:'recover',id:j.id},provider)
+  assert.ok(list().every(j=>j.status==='done'&&j.images.length===1))
+  assert.equal(log.length,2)
+})
+
+test('模拟高容量设备单轮并行 25 个主会话、100 个制图任务，不超过确认数',async t=>{
+  const {req,root,provider,stats,log,list}=simulation(t,{workers:100})
+  await executeBatch(root,req,provider)
+  assert.equal(stats.parallel,25)
+  assert.equal(stats.peak,100)
+  assert.equal(new Set(log).size,100)
+  assert.ok(list().every(j=>j.status==='done'))
+})
+test('主会话没派出任何任务时保留整批，改成直跑后可以继续原序号',async t=>{
+  const f=simulation(t,{total:5,workers:4,width:4})
+  const {root,provider,req,queue,resume,log}=f
+  provider.session=async()=>{throw Error('分组不可用')}
+  await assert.rejects(executeBatch(root,req,provider),/分组不可用/)
+  assert.equal(log.length,0)
+  assert.equal(queue().state,'failed')
+  await executeBatch(root,{...resume(),width:0},provider)
+  assert.deepEqual(log,[1,2,3,4,5])
 })

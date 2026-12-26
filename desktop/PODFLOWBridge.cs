@@ -14,6 +14,10 @@ using Microsoft.Web.WebView2.Core;
 sealed partial class PODFLOWBridge {
   public sealed class Request {
     public int quantity {get;set;}
+    public int width {get;set;} public bool sessionConfirmed {get;set;}
+    public int? workers {get;set;} public bool parallelConfirmed {get;set;}
+    public int remaining {get;set;} public bool resumeConfirmed {get;set;}
+    public string round {get;set;}
     public string model {get;set;} public string speed {get;set;} public bool fastConfirmed {get;set;}
     public string op {get;set;}
     public string title {get;set;}
@@ -34,7 +38,17 @@ sealed partial class PODFLOWBridge {
     public string[] names {get;set;}
     public string[] extra {get;set;}
   }
+  public sealed class Session { public string id {get;set;} public string items {get;set;} }
+  public sealed class Batch {
+    public Session[] threads {get;set;}
+    public string id {get;set;} public string state {get;set;} public string round {get;set;}
+    public string source {get;set;} public string note {get;set;} public string art {get;set;}
+    public int total {get;set;} public int workers {get;set;} public int width {get;set;}
+    public int pid {get;set;} public int sessions {get;set;} public int parallel {get;set;}
+  }
   public sealed class Job {
+    public string session {get;set;} public Batch queue {get;set;}
+    public string workers {get;set;} public string round {get;set;} public string recipe {get;set;}
     public string model {get;set;} public string speed {get;set;}
     public string batch {get;set;} public string variant {get;set;} public string duplicate {get;set;}
     public int schema {get;set;} public int done {get;set;} public int total {get;set;}
@@ -61,6 +75,7 @@ sealed partial class PODFLOWBridge {
   readonly string root, origin;
   readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=32*1024*1024,RecursionLimit=12};
   readonly Dictionary<string,string> media=new Dictionary<string,string>();
+  readonly HashSet<string> sessions=new HashSet<string>();
   string last;
   const string album="06_CSV/PODFLOW-gallery.json";
   readonly string folder,storage;
@@ -126,7 +141,21 @@ sealed partial class PODFLOWBridge {
       var raw=e.WebMessageAsJson;
       if(raw.Length>72*1024*1024)throw new InvalidDataException();
       var req=wire.Deserialize<Request>(raw);
-      if(req.op=="shopfiles"||req.op=="webref"||req.op=="webimage"||req.op=="execute"||req.op=="stop"||req.op=="detect"||req.op=="recover"){
+      if(req.op=="openSession"){
+        Guid parsed;
+        if(!Guid.TryParseExact(req.id,"D",out parsed)||!sessions.Contains(req.id))return;
+        try{
+          System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("codex://threads/"+parsed.ToString("D")){UseShellExecute=true});
+        }catch{
+          core.PostWebMessageAsJson(json.Serialize(new{type="runIssue",message="无法打开 Codex 桌面应用。请用会话编号在 Codex 中查看。"}));
+        }
+        return;
+      }
+      if(req.op=="shopfiles"||req.op=="webref"||req.op=="webimage"||req.op=="execute"||req.op=="stop"||req.op=="pause"||req.op=="continueBatch"||req.op=="detect"||req.op=="recover"){
+        if(req.op=="execute"&&starting){
+          core.PostWebMessageAsJson(json.Serialize(new{type="runIssue",message="已有批次执行中，请等待结束或暂停派发后继续。"}));
+          return;
+        }
         if(req.op=="execute"&&String.IsNullOrEmpty(req.id))req.id=Enqueue(req);
         RunStep(req);return;
       }
@@ -150,6 +179,30 @@ sealed partial class PODFLOWBridge {
       var f=new FileInfo(file);
       if(f.Exists)stamp.Append(f.Name).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append('|').Append(f.Length).Append(';');
     }
+    // PODFLOW · look up only the current flow's batch owners, never scan unrelated runs.
+    var queues=new Dictionary<string,Batch>();
+    foreach(string f in files){
+      var id=Path.GetFileNameWithoutExtension(f);
+      var dir=storage+"/runs/"+id+"/";
+      var target=Local(dir+"queue.json");
+      if(!File.Exists(target))continue;
+      try{
+        var q=json.Deserialize<Batch>(Read(target,96*1024));
+        if(q.id!=id||!Regex.IsMatch(q.round??"", @"^[a-f0-9-]{36}\z")||q.total<1||q.total>300)continue;
+        if(q.state=="running"){
+          try{
+            using(var p=System.Diagnostics.Process.GetProcessById(q.pid)){
+              if(p.HasExited||p.ProcessName!="node")q.state="interrupted";
+            }
+          }catch{q.state="interrupted";}
+          if(q.state=="interrupted")q.note="执行器已退出，请核实在途结果。已派发的序号不会重发。";
+          else if(File.Exists(Local(dir+q.round+".stop")))q.note="正在停止本批任务…";
+          else if(File.Exists(Local(dir+q.round+".pause")))q.note="已暂停派发，等待在途任务结束…";
+        }
+        stamp.Append(id).Append('|').Append(q.round).Append('|').Append(q.state).Append('|').Append(q.sessions).Append('|').Append(q.note);
+        queues[id]=q;
+      }catch(IOException){last=null;}
+    }
     var version=stamp.ToString();
     if(!force&&version==last)return;
     var jobs=new List<Job>();var issues=new List<string>();
@@ -161,8 +214,14 @@ sealed partial class PODFLOWBridge {
            !new[]{"queued","running","blocked","failed","done"}.Contains(j.status))throw new InvalidDataException();
         if(!String.IsNullOrEmpty(j.space)&&j.space!=flowSpace)continue;
         if(!linked.Contains(j.id)&&flowPath.Split('/').Last()!=(String.IsNullOrEmpty(j.spu)?(String.IsNullOrEmpty(j.context)?"inbox":j.context):j.spu))continue;
+        j.queue=queues.ContainsKey(j.id)?queues[j.id]:null;
         jobs.Add(j);
       }catch{issues.Add("无法读取任务 "+Path.GetFileName(f));}
+    }
+    sessions.Clear();
+    foreach(var j in jobs){
+      if(!String.IsNullOrEmpty(j.session))sessions.Add(j.session);
+      if(j.queue!=null&&j.queue.threads!=null)foreach(var t in j.queue.threads)if(t!=null)sessions.Add(t.id);
     }
     var allowed=new HashSet<string>(jobs.SelectMany(j=>j.images??new string[0]));
     var images=new List<ImageRow>();media.Clear();
