@@ -76,7 +76,10 @@ static class PODFLOWCheck {
       await Wait(core,"document.querySelector('#PODFLOW-quantity [value=\"2\"]')");
       await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-quantity [value=\"2\"]').click();document.querySelector('[data-run=design]').click()");
       await Wait(core,"document.querySelector('#PODFLOW-choices')?.textContent.includes('本次出 2 张')&&document.querySelector('input[name=boost]:enabled:not(:checked)')");
-      await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-hundred').click();document.querySelector('#PODFLOW-dispatch').scrollIntoView({block:'center'})");
+      await Wait(core,"document.querySelector('#PODFLOW-runform [name=mapping]')?.value==='print'&&document.querySelector('#PODFLOW-mapTip').textContent.includes('自动复用')");
+      await core.ExecuteScriptAsync("var mapChoice=document.querySelector('#PODFLOW-runform [name=mapping]');mapChoice.value='local';mapChoice.onchange()");
+      await Wait(core,"!document.querySelector('[name=flat]').parentElement.hidden&&document.querySelector('#PODFLOW-runQuantity').hidden&&document.querySelector('#PODFLOW-performance').hidden");
+      await core.ExecuteScriptAsync("mapChoice.value='';mapChoice.onchange();document.querySelector('#PODFLOW-hundred').click();document.querySelector('#PODFLOW-dispatch').scrollIntoView({block:'center'})");
       await Task.Delay(280);
       using(var file=File.Create(Path.Combine(home,"dispatch-preview.png")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
       await core.ExecuteScriptAsync("document.querySelector('[data-run=codex]').click()");
@@ -137,7 +140,7 @@ static class PODFLOWCheck {
       await Wait(core,"document.querySelector('#PODFLOW-quantity [value=\"2\"]')");
       await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-quantity [value=\"2\"]').click();document.querySelector('[data-run=design]').click()");
       await Wait(core,"document.querySelector('#PODFLOW-runform [name=trial]')");
-      await core.ExecuteScriptAsync("var trial=document.querySelector('#PODFLOW-runform [name=trial]');trial.value='one';trial.onchange();document.querySelector('[data-run=codex]').click()");
+      await core.ExecuteScriptAsync("var modeChoice=document.querySelector('#PODFLOW-runform [name=mapping]');modeChoice.value='';modeChoice.onchange();var trial=document.querySelector('#PODFLOW-runform [name=trial]');trial.value='one';trial.onchange();document.querySelector('[data-run=codex]').click()");
       await Wait(core,"document.querySelector('#PODFLOW-cost[open] .PODFLOW-primary')?.innerText.includes('先出 1 张')");
       await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-cost .PODFLOW-primary').click()");
       await Wait(core,"document.querySelector('[data-run=continue]')?.textContent.includes('审图后继续')");

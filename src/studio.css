@@ -638,3 +638,19 @@ nav .PODFLOW-live:before{position:absolute;right:0;top:calc(50% - 17px)}
 .PODFLOW-proofPanel aside .PODFLOW-proofFlag{color:#964114;background:#fff1df;padding:9px;border-radius:6px}
 .PODFLOW-proofTip{font-size:12px;color:#53657f;margin:12px 0 0}
 @media(max-width:980px){.PODFLOW-proofPanel{display:block}.PODFLOW-proofPanel aside{max-height:none;margin-top:16px}.PODFLOW-proofBar button{padding:7px 9px}}
+
+/* PODFLOW · Maxwell · garment mapping */
+.PODFLOW-mapper,.PODFLOW-pattern{border:1px solid #cad9ec;border-radius:12px;padding:14px;background:#f5f9ff;margin:10px 0;color:#253d5f}
+.PODFLOW-mapper>p,.PODFLOW-pattern>small{margin:6px 0 0;font-size:13px;line-height:1.65;color:#4a6080}
+.PODFLOW-mapper[hidden],.PODFLOW-mapper label[hidden]{display:none}
+.PODFLOW-pattern summary{font-weight:650;cursor:pointer;font-size:14px}
+.PODFLOW-pattern>div{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0;align-items:start}
+.PODFLOW-pattern figure{margin:0;min-width:0}
+.PODFLOW-pattern figure>div{position:relative;line-height:0}
+.PODFLOW-pattern img{display:block;width:100%;height:auto;border-radius:6px}
+.PODFLOW-pattern svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#008583;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.PODFLOW-pattern figcaption{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px;font-size:12px;line-height:1.5}
+/* PODFLOW · Maxwell · visible panels and protected foreground */
+.PODFLOW-pattern .PODFLOW-zone-cloth{stroke:#2369dc;stroke-width:3.2;fill:rgba(35,105,220,.06)}
+.PODFLOW-pattern .PODFLOW-zone-guard{stroke:#d95813;stroke-opacity:.9;fill:rgba(251,122,32,.18)}
+.PODFLOW-pattern polyline.PODFLOW-zone-guard{fill:none;stroke-opacity:.68}

@@ -1,6 +1,6 @@
 # PODFLOW · Agent 接入
 
-**PODFLOW　/　0.10.0　/　本地任务协议 v1**
+**PODFLOW　/　0.12.0　/　本地任务协议 v1**
 
 ## 克隆后的自动启动
 
@@ -86,7 +86,7 @@ node tools/agent.cjs progress job-09 --agent Codex --done 2 --note "候选图已
 
 ## 文件范围
 
-- 源码版的桌面程序在 dist/PODFLOW-0.10.0，Agent 使用其上两层的项目根。便携版直接使用 exe 旁带有 tools/agent.cjs 的目录。两个副本各有自己的任务目录。以进度页底部显示的目录为准。
+- 源码版的桌面程序在 dist/PODFLOW-0.12.0，Agent 使用其上两层的项目根。便携版直接使用 exe 旁带有 tools/agent.cjs 的目录。两个副本各有自己的任务目录。以进度页底部显示的目录为准。
 - .podflow/jobs 下每个 JSON 文件是一条本机任务。保留最近 40 次更新和原始需求。完整需求用 show 查看。任务数据、03_出图任务、04_成图、06_CSV 和 .local 都不进入源码包。
 - 06_CSV/图片清单.csv 保留完整业务记录。06_CSV/PODFLOW-gallery.json 只含图片索引和校验字段。桌面窗口仅按清单哈希读取 04_成图 下的文件，应用内的媒体地址由桌面程序本地响应。未映射整个磁盘。
 - 商品工作区仍使用原有 WebView2 数据目录。工作区备份 JSON 和本地 Agent 任务文件分开保存。换电脑时按需另行备份本机任务与图表文件夹。

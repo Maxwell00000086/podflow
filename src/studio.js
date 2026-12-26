@@ -205,6 +205,7 @@ function blank(){
     ${US.cached(r)?'<p class="PODFLOW-tip">已有 '+US.cached(r).id+'，可直接在主题库选择并复用。无需再次制作。</p>':''}
     <div class="PODFLOW-row">${btn('blankPack','下载 AI 任务包','down','PODFLOW-primary') }${PODFLOWRuns.enabled()?'<button type="button" class="PODFLOW-btn" data-run="base">用 Codex 做底图</button>':btn('copyBlank','复制提示词','copy')}</div>
     <p>可下载任务包离线交接。桌面版可直接交给已登录的 Codex。</p><hr>
+    <div class="PODFLOW-row">${btn('asBlank','原图就是白模','check','PODFLOW-mini')}<small>直接核对原件，无需重新出图</small></div>
     <div class="PODFLOW-between"><h2>回传与审核</h2>${btn('addBlank','回传底图','up','PODFLOW-mini')}</div>
     ${r.blanks.length?r.blanks.slice().reverse().map(x=>`<div class="PODFLOW-line">${pic(x.file)}<div><b>${x.id} · ${esc(x.mode)}</b><p>${size(x.file)} · ${x.ok?'已确认':'待核对'}</p></div>${act('viewBlank','查看版本','zoom','data-id="'+x.id+'"')}</div>`).join(''):'<p>查看回传图时，请核对缝线、领口、褶皱和旧图案残留。</p>'}
     ${b&&!b.ok?btn('viewBlank','核对最新底图','check','PODFLOW-primary','data-id="'+b.id+'"'):''}
@@ -530,13 +531,13 @@ function guide(){
     ['批量导出','下载 WebP 和 PNG，上传其中一套。匹配 Shopify 图片链接后导出草稿或上架 CSV。实际导入与工厂履约需另行核对。'],
     ['Agent 进度','先运行文字方案，再按需制作一张图。审核后可转入商品与规格，每一步由你决定。']
   ]
-  pop('PODFLOW  /  POD 工作流',lines.map(([t,d],i)=>`<button class="PODFLOW-guide" data-go="${i+1}"><b>0${i+1}</b><div><h3>${t}</h3><p>${d}</p></div>${ic('right')}</button>`).join('')+'<p>作者 Maxwell · MIT · v0.10.0 · 本地操作离线可用。点击执行会把本次要求和所选素材发送给选定服务。点击任意步骤可前往对应页面。</p>')
+  pop('PODFLOW  /  POD 工作流',lines.map(([t,d],i)=>`<button class="PODFLOW-guide" data-go="${i+1}"><b>0${i+1}</b><div><h3>${t}</h3><p>${d}</p></div>${ic('right')}</button>`).join('')+'<p>作者 Maxwell · MIT · v0.12.0 · 本地操作离线可用。点击执行会把本次要求和所选素材发送给选定服务。点击任意步骤可前往对应页面。</p>')
 }
 function backup(){
   pop('本地工作区',`<p>${inMemory?'目前只有内存临时副本，请下载备份。':'数据保存在当前浏览器的本地存储。移动文件、清除缓存或更换浏览器前，请导出备份。'}</p>
     <p>${db.refs.length} 份素材 · ${db.products.length} 个商品。备份包含全部 ${db.others.length+1} 个工作区和原始图像，请妥善保管。</p>
     <div class="PODFLOW-row">${btn('backupFile','下载完整备份','down','PODFLOW-primary')}${btn('restore','从备份恢复','up')}</div>
-    <hr>${btn('referenceCsv','下载素材清单 CSV','down')}<p>PODFLOW · 本地版 0.10.0 · MIT · 作者 Maxwell</p>`)
+    <hr>${btn('referenceCsv','下载素材清单 CSV','down')}<p>PODFLOW · 本地版 0.12.0 · MIT · 作者 Maxwell</p>`)
 }
 function validate(data){
   function assert(ok){if(!ok)throw Error('备份格式或关联不正确，未覆盖工作区。')}
@@ -624,6 +625,15 @@ async function doAction(a,key){
       try{await navigator.clipboard.writeText(POD.blankPrompt(r));note('提示词已复制。')}
       catch{pop('请手动复制',area('copytext','底图提示词',POD.blankPrompt(r),'',9));modal.querySelector('textarea').select()}
       return
+    }
+    case 'asBlank':{
+      let original=r.blanks.find(x=>x.file.data===r.original.data)
+      if(!original){
+        original={id:'B'+POD.id(r.blanks.length+1),mode:'中性白坯',file:r.original,ok:false,exact:true,
+          keep:r.keep,tint:r.tint,tool:'原图直用',prompt:'直接使用上传的白模，无生成指令。',time:new Date().toISOString()}
+        r.blanks.push(original);state.compare=true;save()
+      }
+      return showBlank(original)
     }
     case 'addBlank':return intake(true)
     case 'viewBlank':return showBlank(b)

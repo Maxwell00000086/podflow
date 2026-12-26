@@ -13,6 +13,7 @@ using Microsoft.Web.WebView2.Core;
 
 sealed partial class PODFLOWBridge {
   public sealed class Request {
+    public string mapping {get;set;} public bool mapConfirmed {get;set;}
     public int quantity {get;set;}
     public bool vision {get;set;} public bool visionConfirmed {get;set;}
     public int pilot {get;set;} public bool reviewConfirmed {get;set;}
@@ -42,6 +43,7 @@ sealed partial class PODFLOWBridge {
   }
   public sealed class Session { public string id {get;set;} public string items {get;set;} }
   public sealed class Batch {
+    public string mapping {get;set;}
     public Session[] threads {get;set;}
     public bool vision {get;set;}
     public bool review {get;set;} public int pilot {get;set;} public int budget {get;set;}
@@ -51,6 +53,8 @@ sealed partial class PODFLOWBridge {
     public int pid {get;set;} public int sessions {get;set;} public int parallel {get;set;}
   }
   public sealed class Job {
+    public string mapping {get;set;} public string geometry {get;set;} public string cacheHit {get;set;}
+    public string printId {get;set;} public string shape {get;set;}
     public string vision {get;set;} public string report {get;set;} public string reviewTime {get;set;}
     public string warning {get;set;} public string session {get;set;} public Batch queue {get;set;}
     public string workers {get;set;} public string round {get;set;} public string recipe {get;set;}
@@ -230,6 +234,7 @@ sealed partial class PODFLOWBridge {
     }
     var allowed=new HashSet<string>(jobs.SelectMany(j=>j.images??new string[0]));
     var images=new List<ImageRow>();media.Clear();
+    foreach(var job in jobs)if(!String.IsNullOrEmpty(job.printId))allowed.Add(job.printId);
     if(allowed.Count>0&&File.Exists(list)){
       var g=json.Deserialize<Gallery>(Read(list,4*1024*1024));
       if(g==null||g.schema!=1||g.images==null)throw new InvalidDataException();

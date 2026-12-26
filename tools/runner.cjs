@@ -24,6 +24,16 @@ function inputFile(data,dir,name){
   return file
 }
 const {promptFor}=batch
+const panels=require('./panel-map.cjs')
+function recordPlate(root,job,started){
+  const id='PODFLOW-PRINT-'+validId(job.id),file=location(root,'runs',job.id,'plate.bin')
+  const data=fs.readFileSync(file),ext=format(data)
+  check(id===job.printId&&sha(data)===job.printHash&&ext!=='webp','印花文件不匹配，已停止登记。')
+  const rel='04_成图/Agent/'+id+'.'+ext
+  const record=candidateCSV(job,id,rel,started,true)
+  writeOnce(filesAt(root,rel.split('/')),data)
+  writeOnce(filesAt(root,['03_出图任务',id+'.csv']),record)
+}
 function generatedFile(thread,since,home=process.env.CODEX_HOME||path.join(os.homedir(),'.codex')){
   check(/^[a-f0-9-]{32,40}$/i.test(thread),'服务未返回有效会话编号。')
   const folder=filesAt(home,['generated_images',thread])
@@ -39,11 +49,26 @@ function writeOnce(file,data){
   if(fs.existsSync(file)){check(sha(fs.readFileSync(file))===sha(data),'同编号文件内容不同，已保留原件。');return}
   fs.writeFileSync(file,data,{flag:'wx'})
 }
-function candidateCSV(job,id,rel,started){
+function candidateCSV(job,id,rel,started,plate=false){
   const rows=[['图片编号','商品型号','用途','版本','技能','提示词','参考图','生成工具','生成时间','目标比例','图片路径','审核状态','评审意见'],
     [id,job.spu||job.source.split('-').slice(0,2).join('-'),job.stage==='blank'?'底图候选':'主题候选',job.variant?'A'+job.variant.split('/')[0].padStart(3,'0'):'A001','PODFLOW Agent',job.prompt,job.source,job.speed?'Codex CLI · 请求 '+job.model+' / '+job.speed:'Codex CLI',started,'沿用原图',rel,job.duplicate?'同批重复，已退回':job.warning?'异常，待复核':'候选，待审核',job.duplicate?'重复文件 '+job.duplicate:job.warning||'已记录发送给 Codex 的实际指令，未核实图像工具内部改写。']]
 
-  if(job.vision&&!job.duplicate){
+  if(job.mapping){
+    const r=rows[1]
+    r[2]=plate?'平面印花':'分片映射候选'
+    r[4]=plate?'PODFLOW · 印花原画':'PODFLOW · 通用衣片映射'
+    if(plate){
+      r[6]=job.mapping==='local'?'用户提供的平面印花':'主题要求'+(job.artHash?' · 参考图 SHA256 '+job.artHash:'')
+      if(job.mapping==='local')r[7]='本地导入'
+      r[9]='印花原幅'; r[11]='映射素材';r[12]='印花文件 SHA256 '+job.printHash
+    }else{
+      r[6]=job.source+' + '+job.printId
+      r[7]='PODFLOW · Maxwell · 本地映射'
+      r[5]='映射参数 '+job.geometry+'。印花记录 '+job.printId+'。原坐标采样，按领口、衣身和左右袖独立贴合。'+(job.shape&&JSON.parse(job.shape).layers?.zones?.length?'已应用前景保护和衣片分层，请复核遮挡交界。':'')
+      r[12]=job.warning||'已保留白模原始画幅，请核对衣片分区。'
+    }
+  }
+  if(!plate&&job.vision&&!job.duplicate){
     rows[1][11]=job.warning?'异常，待复核':vision.labels[job.vision]+(job.vision==='ok'?'，待人工确认':'')
     rows[1][12]=[job.warning,'独立视觉审核 · '+vision.labels[job.vision],job.report].filter(Boolean).join('\n')
   }
@@ -56,6 +81,7 @@ function prepare(root,job,file,started){
   const id='PODFLOW-AI-'+validId(job.id), rel='04_成图/Agent/'+id+'.'+ext
   for(const d of [['04_成图','Agent'],['03_出图任务']])fs.mkdirSync(filesAt(root,d),{recursive:true})
   const dest=filesAt(root,rel.split('/')),sheet=filesAt(root,['03_出图任务',id+'.csv'])
+  if(job.mapping)recordPlate(root,job,started)
   writeOnce(dest,bytes)
   writeOnce(sheet,candidateCSV(job,id,rel,started))
   return id
@@ -145,7 +171,7 @@ function recipe(source,plans,req){
     return sha(bytes)
   }
   const art=req.art?hash(req.art):''
-  const key=sha(JSON.stringify([source.space,source.spu,source.context,source.color,req.source,hash(req.input),art,plans.map(v=>v.prompt)]))
+  const key=sha(JSON.stringify([source.space,source.spu,source.context,source.color,req.source,hash(req.input),art,plans.map(v=>v.prompt),...(req.mapping?[req.mapping,panels.version]:[])]))
   return {key,art}
 }
 function remainingPlans(root,source,plans,previous,seen,sketches){
@@ -192,7 +218,7 @@ async function auditGroup(root,q,req,provider,stopped,ready,refresh){
     })
     try{
       answer=await vision.review({base,brief:items[0].job.brief,items,provider,stopped})
-      check(answer.thread&&items.every(x=>x.job.drawThread!==answer.thread),'请使用独立审核会话。')
+      check(answer.thread&&items.every(x=>x.job.drawThread!==answer.thread&&x.job.scanThread!==answer.thread),'请使用独立审核会话。')
     }catch(e){
       const report=stopped()?'已停止。保留候选，等待人工核对。':'视觉审核未完成，保留原图。'+(e instanceof SyntaxError?'返回格式无效。':safeMessage(e))
       answer={rows:items.map(()=>({verdict:'error',report})),thread:'',prompt:''}
@@ -242,6 +268,10 @@ async function executeBatch(root,req,provider=system){
     if(req.parent)validId(req.parent)
     check(!source.purpose&&(resume?req.resumeConfirmed===true&&previous&&previous.round===req.round:
       source.status==='queued'&&!previous&&!source.batch),'请核对批次状态及续跑确认，不可重复提交。')
+    const mapping=req.mapping||''
+    check(!mapping||(['print','local'].includes(mapping)&&req.mapConfirmed===true),'请确认本次白模分区与印花映射。')
+    check(!resume||mapping===(previous.mapping||''),'不能在续跑时切换映射方式。')
+    check(mapping!=='local'||(req.quantity===1&&req.art&&!profile),'本地映射每次使用一张已有平面图，请关闭制图加速。')
     const plans=batch.preflight(batch.plans(source.brief,req.quantity??1))
     if(previous?.review)check(req.reviewConfirmed===true,'请先核对首组图片或异常候选，再确认继续。')
     check(!req.vision||req.visionConfirmed===true,'请确认本次独立视觉审核及模型消耗。')
@@ -249,9 +279,10 @@ async function executeBatch(root,req,provider=system){
     check(Number.isInteger(pilot)&&pilot>=0&&pilot<=8&&pilot<plans.length,'请检查首组审图张数。')
     if(plans.length>1)check(source.space&&source.id.length<=58,'请在当前工作区新建图片任务。')
     const {key,art}=recipe(source,plans,req)
+    if(mapping&&req.art)check(art!==sha(Buffer.from(req.input.split(',')[1],'base64')),'印花与白模是同一个文件，请更换印花。')
     if(resume)check(previous.recipe===key&&previous.total===plans.length,'底图、图案、构图或商品已变化，未续跑。')
     const info=provider.probeOne('codex')
-    check(info.ready&&info.images,info.reason||'请检查 Codex 图像功能及 PowerShell 7。')
+    check((info.ready||mapping==='local'&&!req.vision)&&(info.images||mapping==='local'),info.reason||'请检查 Codex 图像功能及 PowerShell 7。')
     const seen=new Map(),sketches=new Map(),pending=remainingPlans(root,source,plans,previous,seen,sketches)
     check(pending.length&&(!resume||req.remaining===pending.length),'未派发数量已变化，请刷新后重新核对。')
     if(resume)check(pilot===(previous.pilot&&!previous.review?Math.min(previous.pilot,pending.length-1):0),'请重新核对首组审图设置。')
@@ -261,7 +292,7 @@ async function executeBatch(root,req,provider=system){
     const parallel=width?Math.min(Math.ceil(scheduled.length/width),Math.max(1,Math.floor(budget/width))):Math.min(budget,scheduled.length)
     const workers=Math.min(scheduled.length,width?Math.min(budget,parallel*width):budget)
     const round=crypto.randomUUID()
-    const q={schema:1,id,round,recipe:key,art,source:req.source,total:plans.length,budget,workers,width,parallel,pilot,vision:!!req.vision,review:false,
+    const q={schema:1,id,round,recipe:key,art,mapping,source:req.source,total:plans.length,budget,workers,width,parallel,pilot,vision:!!req.vision,review:false,
       pid:process.pid,state:'running',sessions:0,threads:[],note:''}
     saveQueue(root,q)
     // One writer owns both perceptual checks and the gallery. Simultaneous results cannot miss a match.
@@ -286,12 +317,13 @@ async function executeBatch(root,req,provider=system){
     let halt=false,issue,last
     const halted=()=>halt||stopped()||paused()
     const suspend=reason=>{halt=true;issue??=reason}
+    let model
     const awaiting=[]
     async function draw(plan,session=''){
       const jobId=plan.index===1?id:id+plan.suffix
       try{
         if(plan.index>1&&!fs.existsSync(location(root,'jobs',jobId+'.json')))nextJob(root,source,jobId)
-        const group={plan,seen,batchId:id,info,round,workers,session,recipe:key,registerOne,stopped,suspend,guard}
+        const group={model,plan,seen,batchId:id,info,round,workers,session,recipe:key,registerOne,stopped,suspend,guard}
         const result=await executeJob(root,{...req,op:'execute',id:jobId},provider,group,profile)
         if(result.status!=='done')suspend(result)
         else if((pilot||warning)&&!q.review){q.review=true;saveQueue(root,q)}
@@ -342,10 +374,33 @@ async function executeBatch(root,req,provider=system){
       }
     }
     try{
+      if(mapping){
+        q.note='正在读取白模分区。首次使用会调用只读视觉识别。'
+        saveQueue(root,q)
+        const scan=fs.mkdtempSync(path.join(os.tmpdir(),'PODFLOW-blank-'))
+        let base
+        try{
+          base=inputFile(req.input,scan,'base')
+          model=await panels.acquire(root,base,provider,stopped,source.space)
+          q.geometry=model.key
+          q.note=model.reused?'已复用本地衣片参数。':'已建立白模分区，开始映射流程。'
+          saveQueue(root,q)
+        }catch(e){
+          if(source.status==='queued'){
+            run(root,['claim',id,'--agent','Codex','--total','4','--note','白模分区检查'],{stage:req.stage,provider:req.provider,source:req.source,mapping})
+            run(root,['fail',id,'--agent','Codex','--note',safeMessage(e)])
+          }
+          throw e
+        }finally{
+          if(base)fs.unlinkSync(base)
+          if(!fs.readdirSync(scan).length)fs.rmdirSync(scan)
+        }
+      }
       const unit=width||1
       const size=q.vision?Math.max(unit,Math.floor(Math.max(4,workers)/unit)*unit):scheduled.length
       for(let start=0;start<scheduled.length&&!halted();start+=size){
-        q.note='';saveQueue(root,q)
+        if(!model)q.note=''
+        saveQueue(root,q)
         try{await produce(scheduled.slice(start,start+size))}catch(e){suspend(e)}
         awaiting.sort((a,b)=>a.index-b.index)
         while(awaiting.length){
@@ -395,9 +450,11 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
     check(Array.isArray(extra)&&(!extra.length||stage==='plan'&&req.provider==='codex'&&source&&extra.length<=5),'集合只支持 Codex 文字方案，每次最多 6 张。')
     check(!j.purpose||stage==='plan','参考发散和商品属性只接受文字方案。')
     const info=group?.info||provider.probeOne(req.provider)
-    check(info.ready,info.reason)
+    const model=group?.model,local=model&&req.mapping==='local'
+    check(!req.mapping||model,'分片映射须通过批次入口执行。')
+    check(info.ready||local,info.reason)
     check(!(req.provider==='claude'&&req.input),'Claude 当前仅支持无附件文字方案。')
-    check(!isPic||info.images,'未就绪，请检查图像功能及 PowerShell 7。')
+    check(!isPic||info.images||local,'未就绪，请检查图像功能及 PowerShell 7。')
     work=fs.mkdtempSync(path.join(os.tmpdir(),'PODFLOW-step-'))
     const files=[]
     if(req.input)files.push(inputFile(req.input,work,'base'))
@@ -406,6 +463,11 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
     const sourceHash=files.length?sha(fs.readFileSync(files[0])):''
     const attempt=new Date().toISOString(),started=Date.now()
     Object.assign(j,{stage,source,parent,provider:req.provider,sourceHash,attempt,mode:req.mode==='保留原色'?'保留原色':'中性白坯',agent:info.name})
+    if(model){
+      check(model.key===panels.version+'-'+sourceHash,'白模在制图前已变更。')
+      Object.assign(j,{mapping:req.mapping,geometry:model.key,cacheHit:String(model.reused),scanThread:model.info.thread,
+        shape:JSON.stringify(model.info.shape),printId:'PODFLOW-PRINT-'+id,artHash:req.art?sha(fs.readFileSync(files[1])):''})
+    }
     if(profile)Object.assign(j,profile)
     if(group&&req.vision)j.vision='pending'
     if(group){
@@ -413,7 +475,7 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
       Object.assign(j,{round:group.round,workers:String(group.workers),recipe:group.recipe,session:group.session})
     }
     j.prompt=promptFor(group?{...j,brief:group.plan.prompt}:j,!!req.art)
-    run(root,rel('claim','--total',isPic?'4':'3','--note','环境已就绪，正在启动 '+info.name),j)
+    run(root,rel('claim','--total',isPic?'4':'3','--note',model?(model.reused?'已复用白模分区。':'已建立白模分区。'):'环境已就绪，正在启动 '+info.name),j)
     claimed=true
     let step=0
     function log(n,note){
@@ -422,7 +484,8 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
     }
     const stopped=group?.stopped||(()=>fs.existsSync(mark(root,id)))
     check(!stopped(),'已按要求停止。')
-    const response=await pool.supervised(provider,{kind:stage,provider:req.provider,profile,files,input:j.prompt,cwd:work,stopped,
+    const response=local?{thread:'',result:'已使用本地印花。'}:await pool.supervised(provider,{kind:stage,provider:req.provider,profile,
+      files:model?files.slice(1):files,input:j.prompt,cwd:work,stopped,
       timeout:provider.testDeadlineMs||(isPic?900000:300000),onEvent:e=>{
         if(e.failed||e.limited)group?.suspend()
         if(e.thread)log(1,'已建立独立会话。')
@@ -436,7 +499,27 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
       return run(root,rel('finish','--note','文字已返回，请审阅后选择下一步。'),{result})
     }
     j.drawThread=response.thread
-    const output=provider.generatedFile?provider.generatedFile(response.thread,started):generatedFile(response.thread,started)
+    let output=local?files[1]:provider.generatedFile?provider.generatedFile(response.thread,started):generatedFile(response.thread,started)
+    if(model){
+      log(2,'平面印花已就绪，正在按白模明暗和袖缝分片映射。')
+      const plate=fs.readFileSync(output)
+      check(plate.length<=25*1024*1024&&format(plate)!=='webp'&&sha(plate)!==sourceHash,'请使用独立 PNG 或 JPEG 印花。')
+      const dir=location(root,'runs',id)
+      fs.mkdirSync(dir,{recursive:true})
+      const saved=location(root,'runs',id,'plate.bin')
+      writeOnce(saved,plate)
+      j.printHash=sha(plate)
+      run(root,rel('progress','--done','2','--note','已保存平面印花，正在合成衣身、领口与双袖。'),{printHash:j.printHash,drawThread:j.drawThread})
+      try{output=await panels.apply(model,saved,path.join(work,'mapped.png'))}
+      catch(e){
+        // A completed plate must remain available even when this preview fails.
+        for(const d of [['04_成图','Agent'],['03_出图任务']])fs.mkdirSync(filesAt(root,d),{recursive:true})
+        recordPlate(root,j,attempt)
+        await (provider.refreshList||refreshList)(root)
+        throw Error('原画已保存，可用「复用印花」重新贴图。'+safeMessage(e))
+      }
+      check(!stopped(),'已停止，原始印花保留在本次任务中。')
+    }
     const candidate=saveCandidate(root,id,output)
     log(3,'已收到候选图，正在登记实际指令并核对图片清单。')
     const digest=sha(fs.readFileSync(candidate))
@@ -456,7 +539,7 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
   }finally{
     unlock()
     if(work)for(const name of fs.readdirSync(work)){
-      if(/^(base|motif|ref[0-4])\.(jpg|png|webp)$/.test(name))fs.unlinkSync(path.join(work,name))
+      if(/^(mapped|base|motif|ref[0-4])\.(jpg|png|webp)$/.test(name))fs.unlinkSync(path.join(work,name))
     }
     if(work&&!fs.readdirSync(work).length)fs.rmdirSync(work)
   }

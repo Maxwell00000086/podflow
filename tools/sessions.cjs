@@ -59,7 +59,7 @@ function open(bin){
 }
 async function initialize(channel,root,probe){
   const {write,rpc}=channel
-  await rpc('initialize',{clientInfo:{name:'podflow',title:'PODFLOW',version:'0.10.0'},capabilities:{experimentalApi:true}})
+  await rpc('initialize',{clientInfo:{name:'podflow',title:'PODFLOW',version:'0.12.0'},capabilities:{experimentalApi:true}})
   write({method:'initialized'})
   const a=await rpc('account/read',{refreshToken:false})
   if(a?.account?.type!=='chatgpt')throw Error('分组会话仅支持 Codex 的 ChatGPT 登录。')

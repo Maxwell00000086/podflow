@@ -55,7 +55,7 @@ const PODFLOWFeed=(()=>{
     </section>`
   }
   function galleryView(){
-    const j=active(),ids=j?.images||[], current=images.filter(i=>ids.includes(i.id))
+    const j=active(),ids=j?.images||[], current=images.filter(i=>ids.includes(i.id)||i.id===j?.printId)
     const summary=PODFLOWBatch.summary(j,jobs)
     const batchIds=new Set(summary?.all.flatMap(v=>v.images)||[])
     const order=new Map((summary?.all||[]).map(j=>[j.images?.[0],parseInt(j.variant)]))
@@ -134,7 +134,7 @@ const PODFLOWFeed=(()=>{
     const filter=scope()
     if(data.flow&&data.flow.replace(/^\.maxwell\//,'.podflow/')!=='.podflow/flows/'+filter.space+'/'+(filter.spu||filter.ref||'inbox'))return
     jobs=data.jobs.filter(j=>Object.hasOwn(labels,j.status)&&PODFLOWFlow.matches(j,filter)).map(j=>({...j,images:j.images||[],history:(j.history||[]).filter(Boolean)})).sort((a,b)=>priority[a.status]-priority[b.status]||Date.parse(b.updated)-Date.parse(a.updated))
-    const visible=new Set(jobs.flatMap(j=>j.images))
+    const visible=new Set(jobs.flatMap(j=>j.printId?[...j.images,j.printId]:j.images))
     images=data.images.filter(i=>visible.has(i.id)&&/^[0-9a-f]{64}$/.test(i.sha)).sort((a,b)=>Date.parse(b.created)-Date.parse(a.created))
     issues=data.issues;root=data.root;problem='';received=lastHeartbeat=Date.now()
     if(queued){selectedId=queued;queued=''}
