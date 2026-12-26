@@ -12,7 +12,7 @@ using Microsoft.Web.WebView2.Core;
 [assembly:AssemblyProduct("PODFLOW")]
 [assembly:AssemblyCompany("Maxwell")]
 [assembly:AssemblyCopyright("Copyright © 2026 Maxwell · MIT")]
-[assembly:AssemblyVersion("0.12.0.0")]
+[assembly:AssemblyVersion("0.13.0.0")]
 
 sealed class Studio : Form {
   readonly WebView2 web = new WebView2();
@@ -26,6 +26,7 @@ sealed class Studio : Form {
   static void Main(){
     SetProcessDPIAware();
     #if !CHECK_BUILD
+    if(PODFLOWRelease.Forward())return;
     using(var current = Process.GetCurrentProcess()){
       foreach(var other in Process.GetProcessesByName(current.ProcessName)){
         using(other){
@@ -52,6 +53,7 @@ sealed class Studio : Form {
     MinimumSize=new Size(820,600);
     Size=new Size(1440,960);
     WindowState=FormWindowState.Maximized;
+    if(PODFLOWRelease.Staging){Opacity=0;ShowInTaskbar=false;}
     web.Dock=DockStyle.Fill;
     Controls.Add(web);
     Shown+=Launch;
@@ -72,15 +74,14 @@ sealed class Studio : Form {
       core.Settings.IsStatusBarEnabled=false;
       core.Settings.AreDefaultContextMenusEnabled=false;
       core.Settings.IsZoomControlEnabled=true;
-      // PODFLOW · a portable copy owns its own feed. dist/PODFLOW-0.12.0 uses the source workspace.
+      // PODFLOW · a portable copy owns its own feed. dist/PODFLOW-0.13.0 uses the source workspace.
       string appHome=AppDomain.CurrentDomain.BaseDirectory;
-      string repo=Path.GetFullPath(Path.Combine(appHome,"..",".."));
-      string project=File.Exists(Path.Combine(appHome,"tools","agent.cjs"))?appHome:
-        File.Exists(Path.Combine(repo,"tools","agent.cjs"))?repo:appHome;
+      string code=PODFLOWRelease.Code();
+      string project=PODFLOWRelease.Workspace(code);
 #if CHECK_BUILD
-      project=Path.Combine(appHome,"sandbox");
+      project=code=Path.Combine(appHome,"sandbox");
 #endif
-      new PODFLOWBridge(core,host,project);
+      new PODFLOWBridge(core,host,project,code,this);
       core.NewWindowRequested+=(s,e)=>e.Handled=true;
       core.NavigationStarting+=(s,e)=>{if(e.Uri.Split('#')[0]!="https://"+host+"/index.html")e.Cancel=true;};
       core.DownloadStarting+=Save;
@@ -93,12 +94,24 @@ sealed class Studio : Form {
 #endif
       var start=Array.IndexOf(Environment.GetCommandLineArgs(),"--themes")>=0?"themes":"review";
       if(Array.IndexOf(Environment.GetCommandLineArgs(),"--agents")>=0)start="agents";
+      if(PODFLOWRelease.Staging){
+        start="updated";
+        core.NavigationCompleted+=async (s,e)=>{
+          try{
+            if(!e.IsSuccess||!await PODFLOWRelease.Ready(core)){Close();return;}
+            ShowInTaskbar=true;Opacity=1;Activate();
+            var parser=new System.Web.Script.Serialization.JavaScriptSerializer();
+            var pointer=parser.Deserialize<PODFLOWRelease.Pointer>(File.ReadAllText(Path.Combine(project,".local","podflow-active.json")));
+            await core.ExecuteScriptAsync("PODFLOWUpdates.activated("+parser.Serialize(pointer.channel)+","+parser.Serialize(pointer.backup)+")");
+          }catch{Close();}
+        };
+      }
       core.Navigate("https://"+host+"/index.html#"+start);
     }catch(Exception ex){
 #if CHECK_BUILD
       File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"error.txt"),ex.ToString());
 #else
-      MessageBox.Show("工作台未能启动。请确认文件完整，且本机有 Microsoft Edge WebView2 运行时。\r\n"+ex.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Information);
+      if(!PODFLOWRelease.Staging)MessageBox.Show("工作台未能启动。请确认文件完整，且本机有 Microsoft Edge WebView2 运行时。\r\n"+ex.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Information);
 #endif
       Close();
     }

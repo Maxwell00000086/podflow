@@ -75,7 +75,8 @@ function info(root,filters){
     }
   }
   jobs.sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))
-  const available=['dist/PODFLOW-0.12.0/PODFLOW.exe','PODFLOW.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
+  const managed=require('./runtime.cjs').active(root)
+  const available=managed?path.relative(root,managed.exe).split(path.sep).join('/'):['dist/PODFLOW-0.13.0/PODFLOW.exe','PODFLOW.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
   return {project:'PODFLOW',desktop:available||null,notice:available?'已找到 PODFLOW 独立桌面版。打开「Agent 进度」查看任务和生产图片。':'PODFLOW 提供独立桌面版，当前副本需要先在 Windows 构建。',
     launch:'pwsh -NoProfile -File tools/open-studio.ps1 -Agents',guide:'docs/Agent接入.md',
     jobs,problems,images:[...new Set(jobs.flatMap(j=>j.images))]}
@@ -88,6 +89,7 @@ function run(root,argv,output){
   const folder=filesAt(root,[store(root),'jobs'])
   const target=filesAt(folder,[id+'.json'])
   if(action==='show')return readTask(target)
+  require('./runtime.cjs').idle(root)
   check(['start','claim','progress','block','resume','finish','fail'].includes(action)||action==='audit'&&output?.vision,'请使用 info、images、show、start、claim、progress、block、resume、finish、fail')
   const opts={image:[]}
   for(let i=0;i<args.length;i+=2){
@@ -166,6 +168,10 @@ function run(root,argv,output){
 }
 module.exports={store,run,verified,filesAt,validId,check}
 if(require.main===module){
-  try{console.log(JSON.stringify(run(path.join(__dirname,'..'),process.argv.slice(2)),null,2))}
+  try{
+    const {root,home,active}=require('./runtime.cjs'),release=active(root)
+    const command=release&&release.dir!==home?require(path.join(release.dir,'tools','agent.cjs')).run:run
+    console.log(JSON.stringify(command(root,process.argv.slice(2)),null,2))
+  }
   catch(e){console.error(e.message);process.exitCode=1}
 }

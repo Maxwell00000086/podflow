@@ -1,10 +1,12 @@
 # PODFLOW
 
-**By [Maxwell](https://github.com/Maxwell00000086) · Windows x64 · v0.12.0 · [MIT](LICENSE)**
+**By [Maxwell](https://github.com/Maxwell00000086) · Windows x64 · v0.13.0 · [MIT](LICENSE)**
 
-[Automatic panel mapping](docs/自动分片映射.md) · [简体中文](README.md) · [Download source](https://github.com/Maxwell00000086/podflow/archive/refs/heads/main.zip)
+[Automatic panel mapping](docs/自动分片映射.md) · [简体中文](README.md) · [Download source](https://github.com/Maxwell00000086/podflow/archive/refs/heads/beta/0.13.0.zip)
 
 PODFLOW is a Windows desktop workbench for print-on-demand apparel. Start with a garment photo, approve a reusable blank, and use Codex to create design variants. Review the images, group them into products, and export WebP and PNG images alongside a Shopify product CSV. The current interface is in Simplified Chinese.
+
+Open **检查更新** in the desktop toolbar to choose stable or beta. Updating needs Git for Windows and the local build tools. The app backs up all desktop workspaces and production records, builds in a separate folder and switches only after the new window verifies the original workspace. The existing Git branch stays in place. See [desktop updates](docs/桌面更新.md) for migration from older versions.
 
 Choose a light, unprinted garment with two visible sleeves. Panel mapping accepts isolated tops, model photos, hoodies and zip jackets. A read-only Codex vision step locates the garment panels, foreground and hardware. Check hair, fingers, pocket edges, drawstrings and zipper openings at full size. A local renderer applies the flat print to the blank. Reusing the same blank in the same workspace reuses its geometry. To skip image generation, supply an existing print. Complex model photos can still use whole-garment editing.
 
@@ -13,7 +15,7 @@ Choose a light, unprinted garment with two visible sleeves. Panel mapping accept
 Run these commands in PowerShell on Windows 10 or 11 x64.
 
 ~~~powershell
-git clone https://github.com/Maxwell00000086/podflow.git
+git clone --branch beta/0.13.0 https://github.com/Maxwell00000086/podflow.git
 Set-Location podflow
 .\Setup.cmd
 ~~~

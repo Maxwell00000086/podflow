@@ -14,6 +14,7 @@ static class PODFLOWCheck {
   }
   public static async Task Run(CoreWebView2 core,string home){
     await Wait(core,"document.querySelector('nav button[data-go=\"6\"]')");
+    await Wait(core,"document.getElementById('PODFLOW-update')?.textContent.includes('检查更新') && typeof PODFLOWUpdates.open==='function'");
     bool seeded=await core.ExecuteScriptAsync("document.getElementById('seed').textContent.length>2")=="true";
     if(seeded){
       await Wait(core,"document.querySelectorAll('dialog[open] .PODFLOW-pan img').length===3");

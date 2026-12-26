@@ -88,7 +88,9 @@ sealed partial class PODFLOWBridge {
   string last;
   const string album="06_CSV/PODFLOW-gallery.json";
   readonly string folder,storage;
-  public PODFLOWBridge(CoreWebView2 view,string host,string project){
+  public PODFLOWBridge(CoreWebView2 view,string host,string project,string code,System.Windows.Forms.Form form){
+    window=form;codeRoot=code;
+    window.FormClosing+=(s,e)=>{if(applying)e.Cancel=true;};
     core=view;origin="https://"+host;root=Path.GetFullPath(project);
     storage=Directory.Exists(Local(".maxwell"))&&!Directory.Exists(Local(".podflow"))?".maxwell":".podflow";
     folder=storage+"/jobs";
@@ -150,6 +152,14 @@ sealed partial class PODFLOWBridge {
       var raw=e.WebMessageAsJson;
       if(raw.Length>72*1024*1024)throw new InvalidDataException();
       var req=wire.Deserialize<Request>(raw);
+      if(req.op=="checkUpdate"||req.op=="applyUpdate"){Update(req);return;}
+      if(applying)return;
+      if(req.op=="updateBackups"){
+        var backups=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"maxwell","PODFLOW","Backups");
+        Directory.CreateDirectory(backups);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(backups){UseShellExecute=true});
+        return;
+      }
       if(req.op=="openSession"){
         Guid parsed;
         if(!Guid.TryParseExact(req.id,"D",out parsed)||!sessions.Contains(req.id))return;

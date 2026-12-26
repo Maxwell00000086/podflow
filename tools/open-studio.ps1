@@ -2,8 +2,10 @@
 param([switch]$Agents,[switch]$Themes,[switch]$Check)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
-$exe=Join-Path $root 'dist/PODFLOW-0.12.0/PODFLOW.exe'
+$exe=Join-Path $root 'dist/PODFLOW-0.13.0/PODFLOW.exe'
 if(!(Test-Path -LiteralPath $exe)){ $exe=Join-Path $root 'PODFLOW.exe' }
+. (Join-Path $PSScriptRoot 'active-version.ps1')
+$exe=Get-PODFLOWActiveExecutable $root $exe
 if(!(Test-Path -LiteralPath $exe)){throw '此副本只有源码。请在 Windows 使用 PowerShell 7 运行 ./desktop/build.ps1，再启动 PODFLOW。'}
 $folder=Split-Path $exe -Parent
 if(!(Test-Path -LiteralPath (Join-Path $folder 'app/index.html'))){throw '缺少 app/index.html，请完整解压工作台。'}

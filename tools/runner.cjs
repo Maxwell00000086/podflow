@@ -6,7 +6,7 @@ const system=require('./providers.cjs'),vision=require('./vision.cjs')
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex')
 const batch=require('../src/batch.js'),quality=require('./quality.cjs')
 const pool=require('./queue.cjs'),guard=Symbol('PODFLOW batch lock')
-const here=path.resolve(__dirname,'..')
+const here=require('./runtime.cjs').root
 function location(root,...parts){return filesAt(root,[require('./agent.cjs').store(root),...parts])}
 function mark(root,id){return location(root,'jobs',validId(id)+'.stop')}
 function format(bytes){
@@ -101,6 +101,7 @@ function refreshList(root){
   })
 }
 function exclusive(root,id){
+  require('./runtime.cjs').idle(root)
   const folder=location(root,'runs')
   fs.mkdirSync(folder,{recursive:true})
   const lock=location(root,'runs','active.lock')

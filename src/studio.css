@@ -654,3 +654,28 @@ nav .PODFLOW-live:before{position:absolute;right:0;top:calc(50% - 17px)}
 .PODFLOW-pattern .PODFLOW-zone-cloth{stroke:#2369dc;stroke-width:3.2;fill:rgba(35,105,220,.06)}
 .PODFLOW-pattern .PODFLOW-zone-guard{stroke:#d95813;stroke-opacity:.9;fill:rgba(251,122,32,.18)}
 .PODFLOW-pattern polyline.PODFLOW-zone-guard{fill:none;stroke-opacity:.68}
+/* PODFLOW · Maxwell · version channels and the local update receipt */
+#PODFLOW-updates{display:grid;gap:17px}
+.PODFLOW-updateChoice{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.PODFLOW-updateChoice button{display:grid;gap:4px;text-align:left;position:relative;border:1px solid var(--PODFLOW-line);padding:13px 16px;border-radius:10px;font-size:15px;font-weight:650}
+.PODFLOW-updateChoice button[aria-pressed=true]{color:var(--PODFLOW-blue);border-color:currentColor;background:var(--PODFLOW-pale)}
+.PODFLOW-updateChoice button[aria-pressed=true]:after{content:'✓';position:absolute;right:14px;top:12px}
+#PODFLOW-updates small{display:block;font:400 12px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;color:var(--PODFLOW-muted)}
+.PODFLOW-updateVersions{display:grid;grid-template-columns:1fr 28px 1fr;gap:16px;align-items:center;font-size:13px;color:var(--PODFLOW-muted);padding:6px}
+.PODFLOW-updateVersions strong{display:block;margin:4px 0;color:#14233c;font-size:22px}
+#PODFLOW-updates p{font-size:14px;line-height:1.6;margin:0}
+#PODFLOW-updateStatus{color:#186656}
+#PODFLOW-updateStatus.PODFLOW-updateWarn{color:#a63c23}
+.PODFLOW-updateNote{padding:14px 16px;border-radius:10px;background:#f4f7fb;color:#495e78;line-height:1.7;font-size:14px}
+#PODFLOW-updatePath{user-select:text;overflow-wrap:anywhere;margin-top:8px}
+#PODFLOW-updateSteps{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);margin:0;padding:0;gap:9px;font-size:12px;color:var(--PODFLOW-muted)}
+#PODFLOW-updateSteps:empty,#PODFLOW-updatePath:empty,#PODFLOW-updateApply[hidden]{display:none}
+#PODFLOW-updateSteps b{display:inline-grid;place-items:center;border-radius:50%;border:1px solid currentColor;width:21px;height:21px;margin-right:7px}
+.PODFLOW-updateNow{color:var(--PODFLOW-blue);font-weight:650}
+.PODFLOW-updateDone{color:#087960}
+#PODFLOW-updates .PODFLOW-row{justify-content:flex-end}
+@media(max-width:1350px){.PODFLOW-utilities{gap:12px}.PODFLOW-utilities #help span{display:none}}
+@media(max-width:1230px) and (min-width:1141px){.PODFLOW-utilities #save span{display:none}}
+@media(max-width:545px){.PODFLOW-utilities button:not(#PODFLOW-update) span{display:none}.PODFLOW-updateVersions{gap:8px}}
+#PODFLOW-backupFolder{padding:0;color:var(--PODFLOW-blue);font-size:13px;margin-top:6px}
+#PODFLOW-backupFolder:hover{text-decoration:underline}

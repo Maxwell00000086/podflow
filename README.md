@@ -1,12 +1,16 @@
 # PODFLOW
 
-**作者 [Maxwell](https://github.com/Maxwell00000086) · Windows x64 · v0.12.0 · [MIT](LICENSE)**
+**作者 [Maxwell](https://github.com/Maxwell00000086) · Windows x64 · v0.13.0 · [MIT](LICENSE)**
 
 [English](README.en.md) · [安装指南](docs/新电脑安装.md) · [72 个主题](docs/美国POD主题清单.csv) · [Shopify 导出](docs/满版与上架.md)
 
 PODFLOW 是一款为按需印刷（POD）服装卖家设计的 Windows 桌面工作台。从一张服装照片开始，确认一张可复用的空白版型，用 Codex 生成一组不同构图的设计。审图后可以把选中的图分成独立商品，按颜色和尺码生成 SKU，最后导出商品图片和 Shopify 商品 CSV。
 
 **素材库 → 版型底图 → 主题设计 → 商品与规格 → 批量导出**
+
+## [检查更新](docs/桌面更新.md)
+
+桌面版右上角可以选择正式版或测试版，确认后自动备份、拉取、测试、构建和切换。新窗口必须完整读回原工作区才能启用。更新使用 Git 和本机已有构建环境，保留原分支及私人数据。0.12.0 及更早的用户先按[首次升级说明](docs/桌面更新.md)安装带更新入口的版本。
 
 ## [自动分片映射](docs/自动分片映射.md)
 
@@ -17,12 +21,12 @@ PODFLOW 是一款为按需印刷（POD）服装卖家设计的 Windows 桌面工
 在 Windows 10 或 11 x64 上打开 PowerShell，运行以下命令。
 
 ~~~powershell
-git clone https://github.com/Maxwell00000086/podflow.git
+git clone --branch beta/0.13.0 https://github.com/Maxwell00000086/podflow.git
 Set-Location podflow
 .\Setup.cmd
 ~~~
 
-没有 Git 也可以[下载源码 ZIP](https://github.com/Maxwell00000086/podflow/archive/refs/heads/main.zip)，完整解压后双击 **Setup.cmd**。
+没有 Git 也可以[下载源码 ZIP](https://github.com/Maxwell00000086/podflow/archive/refs/heads/beta/0.13.0.zip)，完整解压后双击 **Setup.cmd**。
 
 安装向导会检查 Node.js 22+、PowerShell 7.2+、.NET Framework 4.8 和 WebView2。按提示确认缺失组件的安装，首次构建完成后打开独立窗口。要从工作台直接出图，还需使用 ChatGPT 登录 Codex CLI，并具备可用的图片生成权限和额度。[完整依赖与迁移说明](docs/新电脑安装.md)
 

@@ -1,7 +1,8 @@
 {
   "name": "podflow",
   "author": "Maxwell",
-  "version": "0.12.0",
+  "version": "0.13.0",
+  "podflowUpdate": 1,
   "description": "Independent, local-first POD workflow and Shopify CSV studio.",
   "private": true,
   "license": "MIT",

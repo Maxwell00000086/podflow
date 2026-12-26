@@ -4,9 +4,11 @@ param([switch]$NoLaunch)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if($env:OS -ne 'Windows_NT'){throw 'PODFLOW 独立工作台需要 Windows x64。离线预览可打开 index.html。'}
-$exe=Join-Path $root 'dist\PODFLOW-0.12.0\PODFLOW.exe'
+$exe=Join-Path $root 'dist\PODFLOW-0.13.0\PODFLOW.exe'
 $portable=Join-Path $root 'PODFLOW.exe'
 if(Test-Path -LiteralPath $portable -PathType Leaf){$exe=$portable}
+. (Join-Path $PSScriptRoot 'active-version.ps1')
+$exe=Get-PODFLOWActiveExecutable $root $exe
 $folder=Split-Path $exe -Parent
 $mutex=New-Object System.Threading.Mutex($false,'Local\PODFLOWPodStudioFirstRun')
 $held=$false

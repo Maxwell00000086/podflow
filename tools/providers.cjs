@@ -1,7 +1,7 @@
 // PODFLOW · Maxwell · MIT · a fixed set of local executables. No command templates from the UI.
 'use strict'
 const cp=require('node:child_process'),fs=require('node:fs'),path=require('node:path'),os=require('node:os')
-const root=path.resolve(__dirname,'..')
+const root=require('./runtime.cjs').root
 const win=process.platform==='win32'
 const system=path.join(process.env.SystemRoot||'C:\\Windows','System32')
 const homes=[...(process.env.PATH||'').split(path.delimiter),

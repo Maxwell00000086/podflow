@@ -21,7 +21,7 @@ sealed partial class PODFLOWBridge {
     throw new FileNotFoundException("缺少 Node.js，请运行 Setup.cmd 并重启工作台。");
   }
   string InvokeRunner(string message,bool web,bool monitor){
-    var file=Local("tools/runner.cjs");
+    var file=codeRoot==root?Local("tools/runner.cjs"):Path.Combine(codeRoot,"tools","runner.cjs");
     if(!File.Exists(file))throw new FileNotFoundException("缺少 tools/runner.cjs，请确认仓库完整。");
     var info=new ProcessStartInfo(Node(),"\""+file+"\""){
       UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root,
