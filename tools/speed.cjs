@@ -44,7 +44,7 @@ function catalogue(bin){
         if(message.id===2)finish(choose(message.result?.data))
       }catch{finish(null)}
     })
-    send({method:'initialize',id:1,params:{clientInfo:{name:'podflow',title:'PODFLOW',version:'0.9.1'}}})
+    send({method:'initialize',id:1,params:{clientInfo:{name:'podflow',title:'PODFLOW',version:'0.10.0'}}})
   })
 }
 function assertSelection(req,available){

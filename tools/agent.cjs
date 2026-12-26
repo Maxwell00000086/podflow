@@ -75,7 +75,7 @@ function info(root,filters){
     }
   }
   jobs.sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))
-  const available=['dist/PODFLOW-0.9.1/PODFLOW.exe','PODFLOW.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
+  const available=['dist/PODFLOW-0.10.0/PODFLOW.exe','PODFLOW.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
   return {project:'PODFLOW',desktop:available||null,notice:available?'已找到 PODFLOW 独立桌面版。打开「Agent 进度」查看任务和生产图片。':'PODFLOW 提供独立桌面版，当前副本需要先在 Windows 构建。',
     launch:'pwsh -NoProfile -File tools/open-studio.ps1 -Agents',guide:'docs/Agent接入.md',
     jobs,problems,images:[...new Set(jobs.flatMap(j=>j.images))]}
@@ -88,7 +88,7 @@ function run(root,argv,output){
   const folder=filesAt(root,[store(root),'jobs'])
   const target=filesAt(folder,[id+'.json'])
   if(action==='show')return readTask(target)
-  check(['start','claim','progress','block','resume','finish','fail'].includes(action),'请使用 info、images、show、start、claim、progress、block、resume、finish、fail')
+  check(['start','claim','progress','block','resume','finish','fail'].includes(action)||action==='audit'&&output?.vision,'请使用 info、images、show、start、claim、progress、block、resume、finish、fail')
   const opts={image:[]}
   for(let i=0;i<args.length;i+=2){
     const flag=args[i],v=args[i+1]
@@ -115,7 +115,10 @@ function run(root,argv,output){
     }else{
       j=readTask(target)
       check(!opts.title,'已有任务不能重新命名')
-      if(action==='claim'){
+      if(action==='audit'){
+        check(j.status==='done'&&j.vision==='pending'&&j.images.length===1&&j.images[0]===output.imageId&&j.agent===agent,'视觉审核任务不匹配。')
+        check(!opts.done&&!opts.total&&!scoped&&!opts.image.length&&['ok','reject','check','error'].includes(output.vision),'审核状态不正确。')
+      }else if(action==='claim'){
         check(j.status==='queued','任务已被认领或已关闭')
         j.agent=agent;j.status='running'
         if(opts.total!==undefined)j.total=count(opts.total,1)
@@ -140,7 +143,7 @@ function run(root,argv,output){
     if(action==='resume')j.status='running'
     if(scoped)Object.assign(j,{space:opts.space,spu:opts.spu||'',context:opts.ref||opts.spu?.split('-').slice(0,2).join('-')||''})
     j.note=line(opts.note??({start:'开始执行',claim:'已认领',resume:'继续执行',finish:'已完成'})[action],500,'--note')
-    if(output)for(const k of ['stage','source','parent','result','prompt','mode','provider','sourceHash','attempt','associated','batch','variant','duplicate','model','speed','workers','round','recipe','session','sketch','warning']){
+    if(output)for(const k of ['stage','source','parent','result','prompt','mode','provider','sourceHash','attempt','associated','batch','variant','duplicate','model','speed','workers','round','recipe','session','sketch','warning','vision','report','reviewThread','reviewTime','drawThread']){
       if(typeof output[k]==='string')j[k]=output[k]
     }
     j.updated=now

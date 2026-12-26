@@ -6,7 +6,7 @@ Push-Location $root
 try{
   $ver='1.0.4402.50'
   $pkg="$root/.local/webview2-$ver"
-  $dst="$root/dist/PODFLOW-0.9.1"
+  $dst="$root/dist/PODFLOW-0.10.0"
   $buildArgs=@("tools/build.cjs","--desktop")
   if($CheckBuild){
     $check="$root/.local/desktop-check-"+[guid]::NewGuid().ToString("N")
@@ -31,7 +31,7 @@ try{
   if($CheckBuild){
     $sandbox="$check/sandbox"
     New-Item -ItemType Directory -Path "$sandbox/tools" -Force|Out-Null
-    Copy-Item -LiteralPath "$root/tools/agent.cjs","$root/tools/runner.cjs","$root/tools/queue.cjs","$root/tools/quality.cjs","$root/tools/image-check.ps1","$root/tools/sessions.cjs","$root/tools/speed.cjs","$root/tools/providers.cjs","$root/tools/reference.cjs","$root/tools/shopify.cjs" -Destination "$sandbox/tools/"
+    Copy-Item -LiteralPath "$root/tools/agent.cjs","$root/tools/runner.cjs","$root/tools/queue.cjs","$root/tools/quality.cjs","$root/tools/vision.cjs","$root/tools/image-check.ps1","$root/tools/sessions.cjs","$root/tools/speed.cjs","$root/tools/providers.cjs","$root/tools/reference.cjs","$root/tools/shopify.cjs" -Destination "$sandbox/tools/"
     New-Item -ItemType Directory -Path "$sandbox/src" -Force|Out-Null
     Copy-Item -LiteralPath "$root/src/batch.js","$root/src/dye.js","$root/src/market.js","$root/src/core.js","$root/src/personal.js","$root/src/catalog.js" -Destination "$sandbox/src/"
     if($LiveText){Set-Content -LiteralPath "$check/live-text.txt" -Value "one text probe"}
@@ -113,7 +113,7 @@ try{
     $shell=New-Object -ComObject WScript.Shell
     $link=$shell.CreateShortcut($lnk)
     # Update only this checkout's previous PODFLOW shortcut. Keep custom shortcuts intact.
-    $previous=@([IO.Path]::GetFullPath("$root/dist/PODFLOW-0.8/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.9/PODFLOW.exe"))
+    $previous=@([IO.Path]::GetFullPath("$root/dist/PODFLOW-0.8/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.9/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.9.1/PODFLOW.exe"))
     if((Test-Path $lnk) -and $link.TargetPath -ne [IO.Path]::GetFullPath($exe)){
       if($link.TargetPath -notin $previous -or $link.Arguments){throw 'A different shortcut already uses this name.'}
       Copy-Item -LiteralPath $lnk -Destination "$root/.local/PODFLOW-shortcut-$([guid]::NewGuid().ToString('N')).lnk"

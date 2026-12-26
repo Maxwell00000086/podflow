@@ -89,12 +89,13 @@ async function environment(){
   return report
 }
 function command(id,kind,files,profile=null){
-  if(profile&&(id!=='codex'||kind==='plan'))throw Error('仅 Codex 制图任务支持速度选项。')
+  if(profile&&(id!=='codex'||kind==='plan'||kind==='vision'))throw Error('仅 Codex 制图任务支持速度选项。')
   if(id==='claude'&&kind==='plan'&&!files.length)return ['-p','--verbose','--output-format','stream-json','--no-session-persistence','--tools','','--disallowedTools','mcp__*']
   if(id!=='codex')throw Error('此执行者只支持无附件文字任务')
   const args=['exec','--json','--ephemeral','--skip-git-repo-check','--color','never','--sandbox','read-only',
     '--ignore-user-config','--no-subagents','--disable','apps','--disable','shell_tool','--disable','hooks']
-  if(kind==='plan')args.push('--disable','image_generation')
+  if(kind==='plan'||kind==='vision')args.push('--disable','image_generation')
+  if(kind==='vision')args.push('--output-schema','review.schema.json')
   if(profile)args.push(...require('./speed.cjs').argumentsFor(profile))
   for(const f of [...files].reverse())args.splice(1,0,'-i',f)
   args.push('-')

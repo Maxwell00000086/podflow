@@ -58,7 +58,8 @@ const PODFLOWFeed=(()=>{
     const j=active(),ids=j?.images||[], current=images.filter(i=>ids.includes(i.id))
     const summary=PODFLOWBatch.summary(j,jobs)
     const batchIds=new Set(summary?.all.flatMap(v=>v.images)||[])
-    const batchImages=images.filter(i=>batchIds.has(i.id))
+    const order=new Map((summary?.all||[]).map(j=>[j.images?.[0],parseInt(j.variant)]))
+    const batchImages=images.filter(i=>batchIds.has(i.id)).sort((a,b)=>order.get(a.id)-order.get(b.id))
     const visible=mode==='all'?images:mode==='batch'&&summary?batchImages:current
     const missing=ids.filter(id=>!images.some(i=>i.id===id))
     return `<div class="PODFLOW-between PODFLOW-albumhead"><h2>生产图片</h2>
@@ -68,7 +69,7 @@ const PODFLOWFeed=(()=>{
       ${missing.length?`<p class="PODFLOW-alert">清单暂缺 ${esc(missing.join(' / '))}</p>`:''}
       ${visible.length?`<div class="PODFLOW-photos">${visible.map(i=>`<button class="PODFLOW-shot" data-podflow="view" data-key="${esc(i.id)}">
         <span class="PODFLOW-film">${photo(i)}<span>${ic('zoom',18)}</span></span>
-        <strong>${esc(i.role||i.id)}</strong><code>${esc(i.id)}</code>
+        <strong>${mode==='batch'&&order.get(i.id)?'第 '+order.get(i.id)+' 张 · ':''}${esc(i.role||i.id)}</strong><code>${esc(i.id)}</code>
         <span class="PODFLOW-info">${esc(i.review||'未记录审核状态')}</span>
       </button>`).join('')}</div>`:
       `<div class="PODFLOW-place">${ic('image',32)}<h3>${mode==='job'?'这项任务还没有关联图片':'暂时没有生产图片'}</h3><p>${mode==='job'?'有图后，执行者可以按图片编号关联到这项任务。':'当前商品有成图后，将在这里显示。'}</p></div>`}
@@ -101,10 +102,13 @@ const PODFLOWFeed=(()=>{
     if(content){
       const top=$('.PODFLOW-tasklist')?.scrollTop||0
       const focus=content.contains(document.activeElement)?document.activeElement.dataset:null
+      const expanded=content.querySelector('.PODFLOW-visionReport[open]')?.dataset.job
       const old=content.querySelector('.PODFLOW-threads[open]')
       const offset=old?.querySelector('div')?.scrollTop||0
       content.innerHTML=body()
       const current=content.querySelector('.PODFLOW-threads')
+      const report=content.querySelector('.PODFLOW-visionReport')
+      if(expanded&&report?.dataset.job===expanded)report.open=true
       if(old&&current&&current.dataset.batch===old.dataset.batch){current.open=true;current.querySelector('div').scrollTop=offset}
       if(focus)Array.from(content.querySelectorAll('[data-podflow]')).find(x=>x.dataset.podflow===focus.podflow&&x.dataset.key===focus.key)?.focus({preventScroll:true})
       $('.PODFLOW-tasklist').scrollTop=top
@@ -143,11 +147,27 @@ const PODFLOWFeed=(()=>{
     if(!jobs.some(j=>j.id===selectedId))selectedId=''
     update()
   }
+  async function compare(id){
+    const owner=jobs.find(j=>j.vision&&j.status==='done'&&j.images.includes(id))
+    const source=db.refs.flatMap(r=>r.blanks.map(b=>({id:r.id+'-'+b.id,file:b.file}))).find(b=>b.id===owner?.source)
+    if(!source?.file)throw Error('当前工作区缺少这张底图。')
+    const hash=await crypto.subtle.digest('SHA-256',POD.bytes(source.file))
+    if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')!==owner.sourceHash)throw Error('底图内容已变更，请核对版本。')
+    const rows=jobs.filter(j=>j.batch===owner.batch&&j.sourceHash===owner.sourceHash&&j.vision&&j.status==='done'&&j.images.length)
+      .sort((a,b)=>parseInt(a.variant)-parseInt(b.variant)).flatMap(j=>{
+        const item=images.find(i=>i.id===j.images[0])
+        return item?[{id:item.id,label:'第 '+parseInt(j.variant)+' 张',file:media(item),status:item.review,report:j.report,warning:j.warning}]:[]
+      })
+    pop('对照审图 · '+esc(source.id),'<div id="PODFLOW-proofMount"></div>',true)
+    PODFLOWProof.mount($('#PODFLOW-proofMount'),source.file.data,rows,rows.findIndex(r=>r.id===id))
+  }
   function showPhoto(id){
     const item=images.find(i=>i.id===id)
     if(!item)return
     pop(esc(item.role||item.id),`<div class="PODFLOW-detail">${photo(item,false)}<div>
       <code>${esc(item.id)}</code><p>${esc(item.review||'待核对')}</p>
+      ${jobs.some(j=>j.vision&&j.status==='done'&&j.images.includes(item.id))?`<button type="button" data-podflow="compare" data-key="${esc(item.id)}" class="PODFLOW-btn PODFLOW-primary">与底图对照</button>`:''}
+      ${PODFLOWRuns.visionReport(jobs.find(j=>j.vision&&j.images.includes(item.id)),true)}
       <dl><dt>商品</dt><dd>${esc(item.product)}</dd><dt>版本</dt><dd>${esc(item.revision)}</dd>
       <dt>原始尺寸</dt><dd>${esc(item.size)} px</dd><dt>生成时间</dt><dd>${date(item.created)}</dd><dt>本地路径</dt><dd>${esc(item.path)}</dd></dl>
       <button data-podflow="enlarge" class="PODFLOW-btn">${ic('zoom',17)}切换原始尺寸</button></div></div>`,true)
@@ -182,6 +202,7 @@ const PODFLOWFeed=(()=>{
       if(podflow==='new')return PODFLOWRuns.compose()
       if(podflow==='refresh')return request('refresh')
       if(podflow==='copy')return void copy()
+      if(podflow==='compare')return compare(key).catch(error)
       if(podflow==='view')return showPhoto(key)
       if(podflow==='enlarge')return $('.PODFLOW-detail').classList.toggle('PODFLOW-real')
       if(podflow==='select'){selectedId=key;mode='job'}

@@ -10,7 +10,7 @@ static class PODFLOWCheck {
       if(await core.ExecuteScriptAsync("Boolean("+script+")")=="true")return;
       await Task.Delay(130);
     }
-    throw new Exception("Timeout: "+script+" / "+await core.ExecuteScriptAsync("document.body.innerText.slice(0,1000)"));
+    throw new Exception("Timeout: "+script+" / "+await core.ExecuteScriptAsync("document.querySelector('#toast')?.textContent+' '+document.body.innerText.slice(-950)"));
   }
   public static async Task Run(CoreWebView2 core,string home){
     await Wait(core,"document.querySelector('nav button[data-go=\"6\"]')");
@@ -39,7 +39,9 @@ static class PODFLOWCheck {
     await Wait(core,"document.querySelectorAll('.PODFLOW-conn').length===2");
     if(seeded){
       await Wait(core,"document.querySelector('[data-key=\"qa-return\"]')");
-      await core.ExecuteScriptAsync("document.querySelector('[data-key=\"qa-return\"]').click();document.querySelector('[data-run=\"approve\"]').click()");
+      await core.ExecuteScriptAsync("document.querySelector('[data-key=\"qa-return\"]').click()");
+      await Wait(core,"document.querySelector('.PODFLOW-events code')?.textContent==='qa-return'&&document.querySelector('[data-run=approve]')");
+      await core.ExecuteScriptAsync("document.querySelector('[data-run=approve]').click()");
       await Wait(core,"document.getElementById('PODFLOW-approve')");
       await core.ExecuteScriptAsync("document.getElementById('PODFLOW-approve').click()");
       await Wait(core,"document.querySelector('#productform')&&document.querySelector('.PODFLOW-media img')?.naturalWidth>0");
@@ -79,6 +81,7 @@ static class PODFLOWCheck {
       using(var file=File.Create(Path.Combine(home,"dispatch-preview.png")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
       await core.ExecuteScriptAsync("document.querySelector('[data-run=codex]').click()");
       await Wait(core,"document.querySelector('#PODFLOW-cost[open]')?.innerText.includes('25 个 Codex 主会话 × 每组 4 张')&&document.querySelector('#PODFLOW-cost').innerText.includes('同时最多 2 组、8 张')");
+      await Wait(core,"document.querySelector('#PODFLOW-cost')?.innerText.includes('已启用独立视觉审核')");
       await Wait(core,"document.querySelector('#PODFLOW-cost .PODFLOW-trial')?.innerText.includes('余下 96 张')&&document.querySelectorAll('.PODFLOW-briefs option').length===125");
       await core.ExecuteScriptAsync("document.querySelector('.PODFLOW-briefs summary').click();var which=document.querySelector('.PODFLOW-briefs select');which.value='g24';which.onchange()");
       await Wait(core,"document.querySelector('.PODFLOW-briefs pre').textContent.includes('97、98、99、100')");
@@ -119,7 +122,14 @@ static class PODFLOWCheck {
       await core.ExecuteScriptAsync("document.querySelector('.PODFLOW-monitor').scrollIntoView({block:'center'})");
       await Task.Delay(280);
       using(var file=File.Create(Path.Combine(home,"monitor-preview.png")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
-      await core.ExecuteScriptAsync("document.querySelector('[data-run=series]').click()");
+      await Wait(core,"document.querySelector('.PODFLOW-visionReport[data-verdict=ok]')?.textContent.includes('袖身分离')");
+      await core.ExecuteScriptAsync("document.querySelector('.PODFLOW-shot').click()");
+      await Wait(core,"document.querySelector('dialog[open] .PODFLOW-visionReport[open]')?.textContent.includes('审核界面测试')");
+      await core.ExecuteScriptAsync("document.querySelector('dialog[open] [data-podflow=compare]').click()");
+      await Wait(core,"document.querySelectorAll('.PODFLOW-proofPics img').length===2&&[...document.querySelectorAll('.PODFLOW-proofPics img')].every(i=>i.naturalWidth>0)");
+      await core.ExecuteScriptAsync("document.querySelector('.PODFLOW-proofBar>div:last-child button:nth-child(4)').click();document.querySelector('.PODFLOW-proofBar>div:first-child button:nth-child(2)').click()");
+      await Wait(core,"[...document.querySelectorAll('.PODFLOW-proofPics img')].every(i=>i.style.transform.includes('3.1'))&&document.querySelector('.PODFLOW-proofPanel aside').textContent.includes('v002')");
+      await core.ExecuteScriptAsync("document.querySelector('dialog[open]').close();document.querySelector('[data-run=series]').click()");
       await Wait(core,"document.querySelectorAll('.PODFLOW-series input').length===2");
       await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-checkSeries').click();document.querySelector('#PODFLOW-createSeries').click()");
       await Wait(core,"document.querySelector('#productform')&&document.querySelectorAll('.PODFLOW-media img').length===1&&document.querySelector('.PODFLOW-media img').naturalWidth>1400");
@@ -139,7 +149,7 @@ static class PODFLOWCheck {
       await Wait(core,"document.querySelector('#PODFLOW-cost[open]')&&document.querySelector('.PODFLOW-briefs pre').textContent.includes('第 2 / 2 张')");
       await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-cost .PODFLOW-primary').click()");
       await Wait(core,"document.querySelector('.PODFLOW-monitor')?.innerText.includes('已结束')&&document.querySelector('[data-run=series]')?.textContent.includes('2 张')");
-      result+=" · 25x4 prompt preview -> cancel -> pause/resume -> parallel fixtures -> split -> sample -> review -> remainder · OK";
+      result+=" · 25x4 prompt preview -> cancel -> pause/resume -> parallel fixtures -> independent review + synchronized zoom -> split -> sample -> review -> remainder · OK";
     }
     File.WriteAllText(Path.Combine(home,"verify.txt"),result);
   }

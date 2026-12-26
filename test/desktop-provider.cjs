@@ -7,7 +7,13 @@ const acceleration={model:'gpt-6.3-astra',speed:'fast'}
 const codex={id:'codex',name:'Codex QA',ready:true,images:true}
 const environment=()=>({agents:[codex,{id:'claude',name:'QA',ready:false,images:false}],acceleration,capacity:8,sessions:true})
 let n=0
-async function execute({profile,kind,input,files,onEvent}){
+async function execute({profile,kind,input,files,onEvent,cwd}){
+  if(kind==='vision'){
+    const keys=JSON.parse(fs.readFileSync(path.join(cwd,'review.schema.json'),'utf8')).required
+    if(files.length!==keys.length+1||!input.includes('独立服装商品图视觉质检员'))throw Error('Invalid review')
+    const fields=Object.fromEntries(Object.keys(require('./vision.cjs').criteria).map(k=>[k,{grade:'ok',evidence:'审核界面测试'}]))
+    return {thread:'review-fixture',result:JSON.stringify(Object.fromEntries(keys.map(k=>[k,{...fields,visible:'样片 '+k,fix:'无需修改'}])))}
+  }
   if(!profile){
     const slot=input.match(/第 ([12]) \/ 2 张/)?.[1]
     if(!slot)throw Error('Incorrect sample prompt')

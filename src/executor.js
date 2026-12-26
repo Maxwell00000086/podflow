@@ -40,16 +40,26 @@ const PODFLOWRuns=(()=>{
     const chunk=d.width?[...PODFLOWBatch.groups(list,d.width),...(rest.length>1?PODFLOWBatch.groups(rest,d.width):[])]:[]
     return {all,list,chunk}
   }
+  const verdicts={pending:'等待视觉审核',ok:'建议通过',check:'待复核',reject:'建议退回',error:'审核未完成'}
+  const flagged=j=>!!j.warning||!!j.vision&&j.vision!=='ok'
+  function visionReport(job,open=false){
+    if(!job?.vision||!Object.hasOwn(verdicts,job.vision))return ''
+    const title='独立视觉审核 · '+verdicts[job.vision]
+    if(!job.report)return `<p class="PODFLOW-tip">${title}。未取得审核结论，暂不参与批量分款。</p>`
+    return `<details class="PODFLOW-visionReport" data-verdict="${esc(job.vision)}" data-job="${esc(job.id)}" ${open?'open':''}>
+      <summary>${title}</summary><div>${job.report.split('\n').map(line=>`<p>${esc(line)}</p>`).join('')}</div>
+      <small>Codex 独立会话 · 采纳前请对照底图确认</small></details>`
+  }
   function reviewPanel(s){
     if(!s?.q.review)return ''
     const original=inputs().find(x=>x.id===s.q.source)
     const items=s.all.filter(j=>j.round===s.q.round&&j.status==='done')
-      .filter(j=>s.q.pilot||j.warning).sort((a,b)=>parseInt(a.variant)-parseInt(b.variant))
+      .filter(j=>s.q.pilot||flagged(j)).sort((a,b)=>parseInt(a.variant)-parseInt(b.variant))
     const figures=items.map(j=>{
       const image=images.find(t=>t.id===j.images[0])
       if(!image)throw Error('缺少首组候选，请先检查图片清单。')
       return `<figure><img loading="lazy" src="https://media.podflow.invalid/PODFLOW-media/${image.sha}" alt="候选 ${esc(j.variant)}">
-        <figcaption>第 ${esc(j.variant)} 张 · ${esc(image.size)}${j.warning?`<p class="PODFLOW-alert">${esc(j.warning)}</p>`:''}</figcaption></figure>`
+        <figcaption>第 ${esc(j.variant)} 张 · ${esc(image.size)}${j.warning?`<p class="PODFLOW-alert">${esc(j.warning)}</p>`:''}</figcaption>${visionReport(j)}</figure>`
     }).join('')
     return `<section class="PODFLOW-audit">
       <h3>核对底图与候选图</h3>
@@ -117,12 +127,15 @@ const PODFLOWRuns=(()=>{
     const threads=(q.threads||[]).filter(t=>t&&/^[a-f0-9-]{36}$/i.test(t.id))
     const buttons=busy?(pending?click('pause','暂停派发'):'')+click('stop','停止本批'):
       pending?click('continue',(q.review?'审图后继续 · ':'继续未派发的 ')+pending+' 张',true):''
-    const flags=s.all.filter(j=>j.warning&&j.status==='done')
+    const flags=s.all.filter(j=>flagged(j)&&j.status==='done'&&(!busy||j.vision!=='pending')).sort((a,b)=>parseInt(a.variant)-parseInt(b.variant))
+    const audited=s.all.filter(j=>j.status==='done'&&j.vision)
+    const checked=audited.filter(j=>j.vision==='ok').length
     return `<div class="PODFLOW-monitor">
       <div class="PODFLOW-between"><b>${title} · ${done} / ${q.total} 张已完成</b><span>${eta?(q.pilot?'首组':'本轮')+'预计还需约 '+eta+' 分钟':''}</span></div>
       <progress max="${q.total}" value="${done}" aria-label="本批完成图片"></progress>
-      <div class="PODFLOW-statline">${[['已完成',done],['执行中',running],['未派发',pending],['需核对',failed]].map(([label,n])=>`<div><b>${n}</b>${label}</div>`).join('')}</div>
+      <div class="PODFLOW-statline">${[['已完成',done],['执行中',running],['未派发',pending],['需核对',failed+flags.length]].map(([label,n])=>`<div><b>${n}</b>${label}</div>`).join('')}</div>
       <small>${esc(info)}</small>${q.note?`<p>${esc(q.note)}</p>`:''}
+      ${audited.length?`<small>独立视觉审核 · 建议通过 ${checked} · 需核对 ${audited.filter(j=>!['ok','pending'].includes(j.vision)).length} · 等待审核 ${audited.filter(j=>j.vision==='pending').length}</small>`:''}
       ${flags.length?`<div class="PODFLOW-alert">需单独复核 · 第 ${esc(flags.map(j=>parseInt(j.variant)).join('、'))} 张。已排除在批量分款之外。</div>`:''}
       ${threads.length?`<details class="PODFLOW-threads" data-batch="${esc(q.round)}"><summary>主会话记录 · ${threads.length}</summary><div>${threads.map(t=>{
         const items=s.all.filter(j=>j.session===t.id)
@@ -169,6 +182,8 @@ const PODFLOWRuns=(()=>{
     if(!j.provider&&!cmd&&!summary)return ''
     return `<section class="PODFLOW-result"><div class="PODFLOW-between"><h3>${title} · ${esc(j.title)}${j.variant&&j.variant!=='1/1'?' · 第 '+esc(j.variant)+' 张':''}</h3>${origin}</div>
       ${summary?dashboard(summary):''}
+      ${done&&output&&j.vision?`<button class="PODFLOW-btn" type="button" data-podflow="compare" data-key="${esc(j.images[0])}">与底图对照</button>`:''}
+      ${visionReport(j)}
       ${j.session?`<p>Codex 主会话 · <code>${esc(j.session)}</code> ${click('openSession','打开会话 ↗',false,'data-session="'+esc(j.session)+'"')}</p>`:''}
       ${timing?`<p><b>${esc(timing)}</b></p>`:''}
       ${j.speed?`<p class="PODFLOW-chip">已请求 ${esc(profileName(j))} · 本次任务</p>`:''}${j.status==='queued'&&summary?'':`<p>${esc(j.note)}</p>`}${text}
@@ -205,6 +220,8 @@ const PODFLOWRuns=(()=>{
         <strong id="PODFLOW-overview" aria-live="polite"></strong>
         ${select('trial','首组审图',[['auto','大批量先审图（推荐）'],['one','先出 1 张'],['direct','直接执行整批']],'auto')}
         <b id="PODFLOW-pilotHint"></b><small id="PODFLOW-limits"></small>
+        <label class="PODFLOW-visionOpt"><input name="vision" type="checkbox" ${!chose.resume||chose.resume.q.vision?'checked':''}>
+          <span><b>独立视觉审核 · Codex</b><small>用单独会话对照白模和最多 4 张候选，检查版型、袖身、面料、光影、印花、文字与同组差异。另计模型额度，不重复生图。</small></span></label>
       </section>
       <section class="PODFLOW-accelerate" id="PODFLOW-performance" hidden>
         <label><input name="boost" type="checkbox"><span><b id="PODFLOW-model"></b><small id="PODFLOW-speedHint"></small></span></label>
@@ -270,7 +287,7 @@ const PODFLOWRuns=(()=>{
     }).join('')||click('detect','检查运行环境')
   }
   function noteEmpty(){note('请填写任务名和本次要求。')}
-  function confirmSpeed(profile,quantity,d,resuming,preview,pilot){
+  function confirmSpeed(profile,quantity,d,resuming,preview,pilot,vision){
     const alert=document.createElement('dialog')
     alert.id='PODFLOW-cost'
     alert.setAttribute('aria-labelledby','PODFLOW-costTitle')
@@ -280,6 +297,7 @@ const PODFLOWRuns=(()=>{
       ${pilot?`<div class="PODFLOW-trial">先出 ${pilot} 张 · 余下 ${quantity-pilot} 张暂停等审。${d.width?'本轮启动 '+Math.ceil(pilot/d.width)+' 个主会话。':''}</div>`:''}
       ${preview?`<details class="PODFLOW-briefs"><summary>查看派发前的提示词 · ${preview.all.length} 张已检查构图指令</summary>
         <select aria-label="查看主会话和单张任务的提示词"></select><pre></pre><small>独立任务共用已确认底图。不同指令仍可能产生相似图片。</small></details>`:''}
+      ${vision?'<p class="PODFLOW-trial">已启用独立视觉审核。每轮按最多 4 张候选分组，另发底图、候选图和设计要求给只读 Codex 会话，额外消耗模型额度。异常时暂停补位，保留原图。</p>':''}
       <p class="PODFLOW-alert">${profile?'加速档会增加 Codex 额度消耗。':''}每张图使用独立制图任务，消耗图像与模型额度。并发会加快额度消耗，可能触发限流，停止无法撤回已发请求。</p>
       ${d.width?'<p>将通过 Codex App Server 新建具名主会话，保留本地会话记录。每组还需一次模型调度，会额外消耗额度。分组功能为实验性，实际并发受设备与服务限制。</p>':''}
       <p>${resuming?'仅继续原批次尚未派发的编号。已派发、失败和已完成的编号均跳过。':''}确认后发送本次制图指令与所选附件。遇错停止补位，已发任务可能继续完成。</p>
@@ -306,6 +324,7 @@ const PODFLOWRuns=(()=>{
     const d=settings(f,quantity)
     const pilot=trialSize(f,quantity,d)
     const preview=stage==='design'&&provider==='codex'?planned(note,quantity,d,pilot):null
+    const vision=!!preview&&el.vision.checked
     const accelerate=provider==='codex'&&stage!=='plan'&&el.boost.checked
     let performance={}
     if(accelerate){
@@ -314,9 +333,9 @@ const PODFLOWRuns=(()=>{
       performance={model:fast.model,speed:fast.speed,fastConfirmed:true}
     }
     if(preview||accelerate||quantity>1||chose.resume){
-      if($('#PODFLOW-cost')||!await confirmSpeed(accelerate?performance:null,quantity,d,!!chose.resume,preview,pilot))return
+      if($('#PODFLOW-cost')||!await confirmSpeed(accelerate?performance:null,quantity,d,!!chose.resume,preview,pilot,vision))return
       if(!f.isConnected||!dialog.open||inFlight||accelerate&&(!el.boost.checked||performance.model!==env?.acceleration?.model||performance.speed!==env?.acceleration?.speed))return
-      Object.assign(performance,{pilot,reviewConfirmed:el.reviewed?.checked===true,width:d.width,workers:d.workers,parallelConfirmed:true,sessionConfirmed:!!d.width})
+      Object.assign(performance,{vision,visionConfirmed:vision,pilot,reviewConfirmed:el.reviewed?.checked===true,width:d.width,workers:d.workers,parallelConfirmed:true,sessionConfirmed:!!d.width})
     }
     lastError='';inFlight=true;choices()
     if(!chose.id&&!chose.spu&&!chose.target){
@@ -345,7 +364,7 @@ const PODFLOWRuns=(()=>{
     return readFile(new File([blob],item.id+'.'+(blob.type==='image/jpeg'?'jpg':'png'),{type:blob.type}))
   }
   function candidates(j){
-    return available.filter(v=>v.batch===j.batch&&v.status==='done'&&v.stage==='design'&&!v.duplicate&&!v.warning&&!findAccepted(v)&&
+    return available.filter(v=>v.batch===j.batch&&v.status==='done'&&v.stage==='design'&&!v.duplicate&&!flagged(v)&&!findAccepted(v)&&
       v.source===j.source&&v.spu===j.spu&&images.some(i=>i.id===v.images[0]))
       .sort((a,b)=>parseInt(a.variant)-parseInt(b.variant))
   }
@@ -400,7 +419,7 @@ const PODFLOWRuns=(()=>{
     const bound=j.spu&&db.products.find(p=>p.id===j.spu&&p.ref===src.r.id&&p.bid===src.b?.id)
     if(j.spu&&!bound)throw Error('原商品或底图已经变化，请回到原工作区。')
     if(!base&&!src.b?.ok)throw Error('请先核实所用底图。')
-    pop(base?'采用这张底图':'转入商品与规格',`${j.warning?`<p class="PODFLOW-alert">${esc(j.warning)}。请单独对照底图，失真或重复时关闭此窗口。</p>${pic(src.file,'原底图','PODFLOW-reviewpic')}`:''}${pic(file,item.role,'PODFLOW-reviewpic')}${file.w!==src.file.w||file.h!==src.file.h?`<p class="PODFLOW-alert">尺寸与底图不同 · ${size(src.file)} → ${size(file)}。请核查裁切和轮廓。</p>`:''}
+    pop(base?'采用这张底图':'转入商品与规格',`${visionReport(j,true)}${flagged(j)?`<p class="PODFLOW-alert">${esc(j.warning||'这张图还需要人工复核')}。请单独对照底图，失真或重复时关闭此窗口。</p>${pic(src.file,'原底图','PODFLOW-reviewpic')}`:''}${pic(file,item.role,'PODFLOW-reviewpic')}${file.w!==src.file.w||file.h!==src.file.h?`<p class="PODFLOW-alert">尺寸与底图不同 · ${size(src.file)} → ${size(file)}。请核查裁切和轮廓。</p>`:''}
       <p>${base?'采用后会保留旧底图，并使用这一版继续主题设计。':bound?'将这张图作为 '+esc(bound.id)+' 的候选图，保留原属性与已选商品图。':'为这张图新建商品草稿，随后填写颜色、尺码和价格。不会自动发布。'}</p>
       <button class="PODFLOW-btn PODFLOW-primary" id="PODFLOW-approve">我已核对，确认采用</button>`)
     $('#PODFLOW-approve').onclick=()=>{
@@ -498,5 +517,5 @@ const PODFLOWRuns=(()=>{
     })
     send('detect')
   }
-  return {enabled,systemBar,init,feedback,compose,panel}
+  return {enabled,systemBar,init,feedback,compose,panel,visionReport}
 })()

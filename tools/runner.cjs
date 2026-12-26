@@ -2,7 +2,7 @@
 'use strict'
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),cp=require('node:child_process')
 const {run,check,validId,filesAt,verified}=require('./agent.cjs')
-const system=require('./providers.cjs')
+const system=require('./providers.cjs'),vision=require('./vision.cjs')
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex')
 const batch=require('../src/batch.js'),quality=require('./quality.cjs')
 const pool=require('./queue.cjs'),guard=Symbol('PODFLOW batch lock')
@@ -39,6 +39,16 @@ function writeOnce(file,data){
   if(fs.existsSync(file)){check(sha(fs.readFileSync(file))===sha(data),'同编号文件内容不同，已保留原件。');return}
   fs.writeFileSync(file,data,{flag:'wx'})
 }
+function candidateCSV(job,id,rel,started){
+  const rows=[['图片编号','商品型号','用途','版本','技能','提示词','参考图','生成工具','生成时间','目标比例','图片路径','审核状态','评审意见'],
+    [id,job.spu||job.source.split('-').slice(0,2).join('-'),job.stage==='blank'?'底图候选':'主题候选',job.variant?'A'+job.variant.split('/')[0].padStart(3,'0'):'A001','PODFLOW Agent',job.prompt,job.source,job.speed?'Codex CLI · 请求 '+job.model+' / '+job.speed:'Codex CLI',started,'沿用原图',rel,job.duplicate?'同批重复，已退回':job.warning?'异常，待复核':'候选，待审核',job.duplicate?'重复文件 '+job.duplicate:job.warning||'已记录发送给 Codex 的实际指令，未核实图像工具内部改写。']]
+
+  if(job.vision&&!job.duplicate){
+    rows[1][11]=job.warning?'异常，待复核':vision.labels[job.vision]+(job.vision==='ok'?'，待人工确认':'')
+    rows[1][12]=[job.warning,'独立视觉审核 · '+vision.labels[job.vision],job.report].filter(Boolean).join('\n')
+  }
+  return csv(rows)
+}
 function prepare(root,job,file,started){
   const bytes=fs.readFileSync(file),ext=format(bytes)
   check(['png','jpg'].includes(ext)&&bytes.length<=25*1024*1024,'返回的图片不适合自动登记。')
@@ -46,10 +56,8 @@ function prepare(root,job,file,started){
   const id='PODFLOW-AI-'+validId(job.id), rel='04_成图/Agent/'+id+'.'+ext
   for(const d of [['04_成图','Agent'],['03_出图任务']])fs.mkdirSync(filesAt(root,d),{recursive:true})
   const dest=filesAt(root,rel.split('/')),sheet=filesAt(root,['03_出图任务',id+'.csv'])
-  const rows=[['图片编号','商品型号','用途','版本','技能','提示词','参考图','生成工具','生成时间','目标比例','图片路径','审核状态','评审意见'],
-    [id,job.spu||job.source.split('-').slice(0,2).join('-'),job.stage==='blank'?'底图候选':'主题候选',job.variant?'A'+job.variant.split('/')[0].padStart(3,'0'):'A001','PODFLOW Agent',job.prompt,job.source,job.speed?'Codex CLI · 请求 '+job.model+' / '+job.speed:'Codex CLI',started,'沿用原图',rel,job.duplicate?'同批重复，已退回':job.warning?'异常，待复核':'候选，待审核',job.duplicate?'重复文件 '+job.duplicate:job.warning||'已记录发送给 Codex 的实际指令，未核实图像工具内部改写。']]
   writeOnce(dest,bytes)
-  writeOnce(sheet,csv(rows))
+  writeOnce(sheet,candidateCSV(job,id,rel,started))
   return id
 }
 async function register(root,job,file,started,refresh=refreshList){
@@ -167,6 +175,55 @@ function remainingPlans(root,source,plans,previous,seen,sketches){
   }
   return pending
 }
+// PODFLOW · Maxwell · audit only registered candidates from this round. A failed review cannot trigger regeneration.
+async function auditGroup(root,q,req,provider,stopped,ready,refresh){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'PODFLOW-audit-'))
+  let base,answer
+  try{
+    base=inputFile(req.input,dir,'base')
+    const digest=sha(fs.readFileSync(base))
+    const items=ready.map(({id,index,direction})=>{
+      const job=run(root,['show',id])
+      check(job.batch===q.id&&job.round===q.round&&job.vision==='pending'&&job.status==='done'&&
+        job.sourceHash===digest&&job.variant===index+'/'+q.total,'审核任务与本轮底图或序号不符。')
+      const image=verified(root,job.images[0])
+      check(image.id==='PODFLOW-AI-'+job.id,'审核图片与任务不符。')
+      return {index,direction,job,image,file:filesAt(root,image.path.split('/'))}
+    })
+    try{
+      answer=await vision.review({base,brief:items[0].job.brief,items,provider,stopped})
+      check(answer.thread&&items.every(x=>x.job.drawThread!==answer.thread),'请使用独立审核会话。')
+    }catch(e){
+      const report=stopped()?'已停止。保留候选，等待人工核对。':'视觉审核未完成，保留原图。'+(e instanceof SyntaxError?'返回格式无效。':safeMessage(e))
+      answer={rows:items.map(()=>({verdict:'error',report})),thread:'',prompt:''}
+    }
+    const reviewTime=new Date().toISOString()
+    const archive={schema:1,round:q.round,source:q.source,sourceHash:digest,reviewTime,thread:answer.thread,prompt:answer.prompt,
+      candidates:items.map(({index,image},i)=>({index,id:image.id,sha:image.sha,...answer.rows[i]}))}
+    writeOnce(location(root,'runs',q.id,q.round+'-review-'+items[0].index+'.json'),JSON.stringify(archive,null,2)+'\n')
+    const flags=[]
+    for(const [i,{job,image,index}] of items.entries()){
+      check(verified(root,image.id).sha===image.sha,'审核期间文件改变，请重新核对。')
+      const {verdict,report}=answer.rows[i]
+      const sheet=filesAt(root,['03_出图任务',image.id+'.csv'])
+      const original=candidateCSV(job,image.id,image.path,job.attempt)
+      check(fs.readFileSync(sheet,'utf8')===original,'候选 CSV 已变更，保留手工记录与独立审核报告。')
+      const note='视觉审核 · '+vision.labels[verdict]+(job.warning?' · '+job.warning:verdict==='ok'?'，请人工确认后选用。':'，请查看报告。')
+      const record={imageId:image.id,vision:verdict,report,reviewThread:answer.thread,reviewTime}
+      const tmp=sheet+'.'+crypto.randomUUID()+'.tmp'
+      fs.writeFileSync(tmp,candidateCSV({...job,...record},image.id,image.path,job.attempt),{flag:'wx'})
+      fs.renameSync(tmp,sheet)
+      run(root,['audit',job.id,'--agent',job.agent,'--note',note],record)
+      if(verdict!=='ok')flags.push(index)
+    }
+    await refresh(root)
+    for(const {image} of items)verified(root,image.id)
+    return flags
+  }finally{
+    if(base&&fs.existsSync(base))fs.unlinkSync(base)
+    if(!fs.readdirSync(dir).length)fs.rmdirSync(dir)
+  }
+}
 async function executeBatch(root,req,provider=system){
   if(req.op==='stop'||req.op==='pause')return controlJob(root,req)
   const resume=req.op==='continueBatch'
@@ -187,6 +244,7 @@ async function executeBatch(root,req,provider=system){
       source.status==='queued'&&!previous&&!source.batch),'请核对批次状态及续跑确认，不可重复提交。')
     const plans=batch.preflight(batch.plans(source.brief,req.quantity??1))
     if(previous?.review)check(req.reviewConfirmed===true,'请先核对首组图片或异常候选，再确认继续。')
+    check(!req.vision||req.visionConfirmed===true,'请确认本次独立视觉审核及模型消耗。')
     const pilot=req.pilot??0
     check(Number.isInteger(pilot)&&pilot>=0&&pilot<=8&&pilot<plans.length,'请检查首组审图张数。')
     if(plans.length>1)check(source.space&&source.id.length<=58,'请在当前工作区新建图片任务。')
@@ -203,7 +261,7 @@ async function executeBatch(root,req,provider=system){
     const parallel=width?Math.min(Math.ceil(scheduled.length/width),Math.max(1,Math.floor(budget/width))):Math.min(budget,scheduled.length)
     const workers=Math.min(scheduled.length,width?Math.min(budget,parallel*width):budget)
     const round=crypto.randomUUID()
-    const q={schema:1,id,round,recipe:key,art,source:req.source,total:plans.length,budget,workers,width,parallel,pilot,review:false,
+    const q={schema:1,id,round,recipe:key,art,source:req.source,total:plans.length,budget,workers,width,parallel,pilot,vision:!!req.vision,review:false,
       pid:process.pid,state:'running',sessions:0,threads:[],note:''}
     saveQueue(root,q)
     // One writer owns both perceptual checks and the gallery. Simultaneous results cannot miss a match.
@@ -228,6 +286,7 @@ async function executeBatch(root,req,provider=system){
     let halt=false,issue,last
     const halted=()=>halt||stopped()||paused()
     const suspend=reason=>{halt=true;issue??=reason}
+    const awaiting=[]
     async function draw(plan,session=''){
       const jobId=plan.index===1?id:id+plan.suffix
       try{
@@ -236,14 +295,19 @@ async function executeBatch(root,req,provider=system){
         const result=await executeJob(root,{...req,op:'execute',id:jobId},provider,group,profile)
         if(result.status!=='done')suspend(result)
         else if((pilot||warning)&&!q.review){q.review=true;saveQueue(root,q)}
+        if(q.vision&&result.status==='done'){
+          // Keep resume gated until the reviewer has committed all recommendations.
+          if(!q.review){q.review=true;saveQueue(root,q)}
+          awaiting.push({id:jobId,index:plan.index,direction:plan.prompt.slice(source.brief.trim().length)})
+        }
         last=result
         return result
       }catch(e){suspend(e);throw e}
     }
-    try{
-      if(!width)await pool.dispatch(scheduled,workers,available,halted,plan=>draw(plan))
+    async function produce(wave){
+      if(!width)await pool.dispatch(wave,workers,available,halted,plan=>draw(plan))
       else{
-        const groups=batch.groups(scheduled,width)
+        const groups=batch.groups(wave,width)
         const runGroup=async plans=>{
           const numbers=plans.map(p=>p.index)
           const title='PODFLOW · '+id+' · '+numbers.join('/')
@@ -276,10 +340,30 @@ async function executeBatch(root,req,provider=system){
         }
         await pool.dispatch(groups,parallel,()=>Math.max(1,Math.floor(available()/width)),halted,runGroup)
       }
+    }
+    try{
+      const unit=width||1
+      const size=q.vision?Math.max(unit,Math.floor(Math.max(4,workers)/unit)*unit):scheduled.length
+      for(let start=0;start<scheduled.length&&!halted();start+=size){
+        q.note='';saveQueue(root,q)
+        try{await produce(scheduled.slice(start,start+size))}catch(e){suspend(e)}
+        awaiting.sort((a,b)=>a.index-b.index)
+        while(awaiting.length){
+          const group=awaiting.splice(0,4)
+          q.note='独立视觉审核中 · 第 '+group.map(t=>t.index).join('、')+' 张'
+          saveQueue(root,q)
+          const flags=await auditGroup(root,q,req,provider,stopped,group,provider.refreshList||refreshList)
+          if(flags.length){
+            warning=warning||'视觉审核发现待核对项，请查看每张的审核报告。'
+            q.review=true;suspend();saveQueue(root,q)
+          }
+        }
+        if(q.vision&&!pilot&&!warning&&!issue&&q.review){q.review=false;saveQueue(root,q)}
+      }
     }catch(e){suspend(e)}
     q.state=stopped()?'stopped':paused()?'paused':issue?'failed':q.review?'review':halt?'failed':'finished'
     q.note=q.state==='stopped'?'已停止，已发出的请求仍可能消耗额度。':q.state==='paused'?'已暂停派发，在途任务已结束。':
-      issue instanceof Error?safeMessage(issue):issue?.note||warning||(q.review?'首组已完成。检查图案差异、版型与袖身边界后再继续。':'本轮派发已结束。')
+      issue instanceof Error?safeMessage(issue):issue?.note||warning||(q.review?'首组已完成。检查图案差异、版型与袖身边界后再继续。':q.vision?'本轮制图和视觉审核已结束。候选仍需人工确认。':'本轮派发已结束。')
     saveQueue(root,q)
     if(issue instanceof Error&&q.state==='failed')throw issue
     return issue||last
@@ -323,6 +407,7 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
     const attempt=new Date().toISOString(),started=Date.now()
     Object.assign(j,{stage,source,parent,provider:req.provider,sourceHash,attempt,mode:req.mode==='保留原色'?'保留原色':'中性白坯',agent:info.name})
     if(profile)Object.assign(j,profile)
+    if(group&&req.vision)j.vision='pending'
     if(group){
       j.batch=group.batchId;j.variant=group.plan.index+'/'+group.plan.total
       Object.assign(j,{round:group.round,workers:String(group.workers),recipe:group.recipe,session:group.session})
@@ -350,6 +435,7 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
       check(result,'没有收到可展示的文字结果。')
       return run(root,rel('finish','--note','文字已返回，请审阅后选择下一步。'),{result})
     }
+    j.drawThread=response.thread
     const output=provider.generatedFile?provider.generatedFile(response.thread,started):generatedFile(response.thread,started)
     const candidate=saveCandidate(root,id,output)
     log(3,'已收到候选图，正在登记实际指令并核对图片清单。')
@@ -361,9 +447,9 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
     }else if(group)group.seen.set(digest,'PODFLOW-AI-'+id)
     let image
     try{image=await (group?group.registerOne(j,candidate,attempt,files[0]):register(root,j,candidate,attempt,provider.refreshList))}
-    catch(e){return run(root,rel('block','--note',safeMessage(e)),{result,duplicate:j.duplicate,warning:j.warning,sketch:j.sketch})}
+    catch(e){return run(root,rel('block','--note',safeMessage(e)),{result,duplicate:j.duplicate,warning:j.warning,sketch:j.sketch,drawThread:j.drawThread})}
     if(j.duplicate)return run(root,rel('fail','--image',image,'--note','与 '+j.duplicate+' 完全相同，已退回并停止本批。'),{duplicate:j.duplicate})
-    return run(root,rel('finish','--image',image,'--note',j.warning||'收到 1 张候选图，等待人工审核。'),{result,warning:j.warning,sketch:j.sketch})
+    return run(root,rel('finish','--image',image,'--note',j.warning||(j.vision?'已登记候选，等待独立视觉审核。':'收到 1 张候选图，等待人工审核。')),{result,warning:j.warning,sketch:j.sketch,drawThread:j.drawThread})
   }catch(e){
     if(claimed)return run(root,rel('fail','--note',safeMessage(e)))
     throw e

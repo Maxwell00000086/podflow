@@ -530,13 +530,13 @@ function guide(){
     ['批量导出','下载 WebP 和 PNG，上传其中一套。匹配 Shopify 图片链接后导出草稿或上架 CSV。实际导入与工厂履约需另行核对。'],
     ['Agent 进度','先运行文字方案，再按需制作一张图。审核后可转入商品与规格，每一步由你决定。']
   ]
-  pop('PODFLOW  /  POD 工作流',lines.map(([t,d],i)=>`<button class="PODFLOW-guide" data-go="${i+1}"><b>0${i+1}</b><div><h3>${t}</h3><p>${d}</p></div>${ic('right')}</button>`).join('')+'<p>作者 Maxwell · MIT · v0.9.1 · 本地操作离线可用。点击执行会把本次要求和所选素材发送给选定服务。点击任意步骤可前往对应页面。</p>')
+  pop('PODFLOW  /  POD 工作流',lines.map(([t,d],i)=>`<button class="PODFLOW-guide" data-go="${i+1}"><b>0${i+1}</b><div><h3>${t}</h3><p>${d}</p></div>${ic('right')}</button>`).join('')+'<p>作者 Maxwell · MIT · v0.10.0 · 本地操作离线可用。点击执行会把本次要求和所选素材发送给选定服务。点击任意步骤可前往对应页面。</p>')
 }
 function backup(){
   pop('本地工作区',`<p>${inMemory?'目前只有内存临时副本，请下载备份。':'数据保存在当前浏览器的本地存储。移动文件、清除缓存或更换浏览器前，请导出备份。'}</p>
     <p>${db.refs.length} 份素材 · ${db.products.length} 个商品。备份包含全部 ${db.others.length+1} 个工作区和原始图像，请妥善保管。</p>
     <div class="PODFLOW-row">${btn('backupFile','下载完整备份','down','PODFLOW-primary')}${btn('restore','从备份恢复','up')}</div>
-    <hr>${btn('referenceCsv','下载素材清单 CSV','down')}<p>PODFLOW · 本地版 0.9.1 · MIT · 作者 Maxwell</p>`)
+    <hr>${btn('referenceCsv','下载素材清单 CSV','down')}<p>PODFLOW · 本地版 0.10.0 · MIT · 作者 Maxwell</p>`)
 }
 function validate(data){
   function assert(ok){if(!ok)throw Error('备份格式或关联不正确，未覆盖工作区。')}

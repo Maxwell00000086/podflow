@@ -477,3 +477,58 @@ test('执行器原样退回白模时判为失败，不能重复登记空白结�
   await assert.rejects(executeBatch(root,{op:'recover',id:req.id},provider),/只允许恢复/)
   assert.equal(log.length,1)
 })
+
+const vision=require('../tools/vision.cjs')
+function withVision(f,inspect){
+  const exec=f.provider.execute
+  Object.assign(f.req,{vision:true,visionConfirmed:true})
+  f.provider.execute=async args=>{
+    if(args.kind!=='vision')return exec(args)
+    const schema=JSON.parse(fs.readFileSync(path.join(args.cwd,'review.schema.json'),'utf8'))
+    const rows=Object.fromEntries(schema.required.map(id=>[id,{visible:'主图 '+id,fix:'无需修改',
+      ...Object.fromEntries(Object.keys(vision.criteria).map(k=>[k,{grade:'ok',evidence:'检查 '+id}]))}]))
+    inspect(args,rows)
+    return {thread:crypto.randomUUID(),result:JSON.stringify(rows)}
+  }
+  return f
+}
+test('独立视觉审核绑定白模和实际候选，乱序返回按序号核对，疑似粘连暂停后续派发',async t=>{
+  let count=0
+  const f=withVision(simulation(t,{total:8,workers:4,width:4}),(args,rows)=>{
+    count++
+    assert.equal(args.files.length,5)
+    assert.deepEqual(fs.readFileSync(args.files[0]),Buffer.from(f.req.input.split(',')[1],'base64'))
+    for(let i=1;i<=4;i++)assert.ok(fs.readFileSync(args.files[i]).toString().endsWith('fixture-'+i))
+    rows.v003.sleeves={grade:'reject',evidence:'右侧腋下印花连到前片'}
+  })
+  const {root,req,provider,log,list,queue,resume}=f
+  await assert.rejects(executeBatch(root,{...req,visionConfirmed:false},provider),/独立视觉审核/)
+  await executeBatch(root,req,provider)
+  assert.equal(count,1)
+  assert.equal(queue().review,true)
+  assert.equal(queue().state,'review')
+  assert.equal(log.length,4)
+  for(const row of list()){
+    const j=run(root,['show',row.id])
+    assert.notEqual(j.drawThread,j.reviewThread)
+    assert.equal(j.vision,row.variant==='3/8'?'reject':'ok')
+    assert.match(j.report,new RegExp('主图 v00'+parseInt(row.variant)))
+    assert.ok(fs.readFileSync(path.join(root,'03_出图任务',j.images[0]+'.csv'),'utf8').includes(j.report))
+  }
+  await assert.rejects(executeBatch(root,resume(),provider),/核对首组/)
+})
+test('独立视觉审核无效时不放行，不自动生图或重试',async t=>{
+  const {root,req,provider,log,list,queue}=withVision(simulation(t,{total:6,workers:4,width:0}),(_args,rows)=>delete rows.v004)
+  await executeBatch(root,req,provider)
+  assert.equal(queue().review,true)
+  assert.equal(log.length,4)
+  for(const {id} of list()){
+    const job=run(root,['show',id])
+    assert.equal(job.status,'done')
+    assert.equal(job.vision,'error')
+    assert.ok(job.images.length===1)
+  }
+  const args=require('../tools/providers.cjs').command('codex','vision',['blank.png','proof.png'])
+  assert.ok(args.includes('--output-schema')&&args.includes('image_generation')&&args.includes('--no-subagents'))
+  assert.deepEqual(args.slice(1,5),['-i','blank.png','-i','proof.png'])
+})
