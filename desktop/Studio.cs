@@ -12,7 +12,7 @@ using Microsoft.Web.WebView2.Core;
 [assembly:AssemblyProduct("PODFLOW")]
 [assembly:AssemblyCompany("Maxwell")]
 [assembly:AssemblyCopyright("Copyright © 2026 Maxwell · MIT")]
-[assembly:AssemblyVersion("0.9.0.0")]
+[assembly:AssemblyVersion("0.9.1.0")]
 
 sealed class Studio : Form {
   readonly WebView2 web = new WebView2();
@@ -72,7 +72,7 @@ sealed class Studio : Form {
       core.Settings.IsStatusBarEnabled=false;
       core.Settings.AreDefaultContextMenusEnabled=false;
       core.Settings.IsZoomControlEnabled=true;
-      // PODFLOW · a portable copy owns its own feed. dist/PODFLOW-0.9 uses the source workspace.
+      // PODFLOW · a portable copy owns its own feed. dist/PODFLOW-0.9.1 uses the source workspace.
       string appHome=AppDomain.CurrentDomain.BaseDirectory;
       string repo=Path.GetFullPath(Path.Combine(appHome,"..",".."));
       string project=File.Exists(Path.Combine(appHome,"tools","agent.cjs"))?appHome:

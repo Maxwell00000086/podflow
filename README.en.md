@@ -1,6 +1,6 @@
 # PODFLOW
 
-**By [Maxwell](https://github.com/Maxwell00000086) · Windows x64 · v0.9.0 · [MIT](LICENSE)**
+**By [Maxwell](https://github.com/Maxwell00000086) · Windows x64 · v0.9.1 · [MIT](LICENSE)**
 
 [简体中文](README.md) · [Download source](https://github.com/Maxwell00000086/podflow/archive/refs/heads/main.zip)
 
@@ -35,6 +35,7 @@ One design in two colors and three sizes makes six SKUs. The two image formats a
 ## Execution and data
 
 - In step C, open the Codex design dialog and choose **100 张 · 25 × 4** for 25 named Codex sessions with 4 image jobs each. The preview shows how many groups and images can run at once. The local estimate changes with available resources. Account and service limits still apply.
+- Preview each coordinator's instructions and each image prompt before submitting. The 100-image preset sends four proofs first and holds the other 96 until you approve the next round. Choose **先出 1 张** to test an unfamiliar blank. Suspected duplicates and aspect ratio changes pause new assignments. Check sleeve seams, folds and artwork against the blank by eye.
 - Sequential mode is the default. Direct parallel mode starts a separate temporary Codex job for each image. Grouped mode adds a persistent coordinator conversation per group using experimental [Codex App Server](https://learn.chatgpt.com/docs/app-server) tools. Each coordinator consumes additional model allowance. Its only production action is dispatching its assigned group once. Use **Agent 进度 → 主会话记录** to open the corresponding conversation in a compatible desktop app.
 - All modes reuse the approved blank. Each image gets a separate prompt and record. On failure or a duplicate, new work stops and active requests can finish. Pause drains current jobs. Stop attempts cancellation. Confirming a resume sends only items that were never dispatched. Review failed and blocked jobs separately.
 - Optional acceleration depends on the models and speeds available to your account. The app asks before applying it to the current batch. It can use more Codex allowance without shortening the image rendering step.

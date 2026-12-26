@@ -59,7 +59,7 @@ function open(bin){
 }
 async function initialize(channel,root,probe){
   const {write,rpc}=channel
-  await rpc('initialize',{clientInfo:{name:'podflow',title:'PODFLOW',version:'0.9.0'},capabilities:{experimentalApi:true}})
+  await rpc('initialize',{clientInfo:{name:'podflow',title:'PODFLOW',version:'0.9.1'},capabilities:{experimentalApi:true}})
   write({method:'initialized'})
   const a=await rpc('account/read',{refreshToken:false})
   if(a?.account?.type!=='chatgpt')throw Error('分组会话仅支持 Codex 的 ChatGPT 登录。')
@@ -114,7 +114,7 @@ async function supervise({root,group,title,stop,submit,onThread,onFailure,channe
     threadId=await initialize(channel,root,false)
     if(finished||stop())return settle(Error('分组已停止。'))
     onThread(threadId)
-    const text=title+'。本组图片序号为 '+group.join('、')+'。现在只调用一次 podflow_render_group 空参数工具来并行执行这组任务。等待工具完成后只汇报统计。不得自行出图或重试。'
+    const text=require('../src/batch.js').parentPrompt(title,group)
     const response=await channel.rpc('turn/start',{threadId,input:[{type:'text',text,text_elements:[]}],approvalPolicy:'never'})
     if(!response?.turn?.id||turnId&&response.turn.id!==turnId)throw Error('分组轮次编号不匹配。')
     turnId=response.turn.id

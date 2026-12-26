@@ -75,7 +75,7 @@ function info(root,filters){
     }
   }
   jobs.sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))
-  const available=['dist/PODFLOW-0.9/PODFLOW.exe','PODFLOW.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
+  const available=['dist/PODFLOW-0.9.1/PODFLOW.exe','PODFLOW.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
   return {project:'PODFLOW',desktop:available||null,notice:available?'已找到 PODFLOW 独立桌面版。打开「Agent 进度」查看任务和生产图片。':'PODFLOW 提供独立桌面版，当前副本需要先在 Windows 构建。',
     launch:'pwsh -NoProfile -File tools/open-studio.ps1 -Agents',guide:'docs/Agent接入.md',
     jobs,problems,images:[...new Set(jobs.flatMap(j=>j.images))]}
@@ -140,7 +140,7 @@ function run(root,argv,output){
     if(action==='resume')j.status='running'
     if(scoped)Object.assign(j,{space:opts.space,spu:opts.spu||'',context:opts.ref||opts.spu?.split('-').slice(0,2).join('-')||''})
     j.note=line(opts.note??({start:'开始执行',claim:'已认领',resume:'继续执行',finish:'已完成'})[action],500,'--note')
-    if(output)for(const k of ['stage','source','parent','result','prompt','mode','provider','sourceHash','attempt','associated','batch','variant','duplicate','model','speed','workers','round','recipe','session']){
+    if(output)for(const k of ['stage','source','parent','result','prompt','mode','provider','sourceHash','attempt','associated','batch','variant','duplicate','model','speed','workers','round','recipe','session','sketch','warning']){
       if(typeof output[k]==='string')j[k]=output[k]
     }
     j.updated=now

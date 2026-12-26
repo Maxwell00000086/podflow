@@ -588,3 +588,17 @@ nav .PODFLOW-live:before{position:absolute;right:0;top:calc(50% - 17px)}
 .PODFLOW-threads button{display:flex;width:100%;align-items:center;justify-content:space-between;padding:10px 6px;border-top:1px solid #dfe7f4;color:#334a70;font-size:12px;text-align:left;gap:8px}
 .PODFLOW-threads b{color:#1949b8;font-weight:600;white-space:nowrap}
 .PODFLOW-threads button:hover{background:#e2ebfc}
+
+/* PODFLOW · Maxwell · preflight, proof sheets and guided approval */
+.PODFLOW-trial,.PODFLOW-audit{padding:14px 16px;border-radius:10px;line-height:1.7;background:#ecf7f4;color:#155540;font-size:13px}
+#PODFLOW-pilotHint{color:#17654e;font-weight:600}
+#PODFLOW-pilotHint:empty{display:none}
+.PODFLOW-briefs summary{color:var(--PODFLOW-blue);font-size:14px;cursor:pointer}
+.PODFLOW-briefs select{display:block;width:100%;margin:12px 0 8px;font-size:13px}
+.PODFLOW-briefs pre{max-height:33vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:13px;line-height:1.7;border-radius:9px;background:#f3f6fb;padding:12px;margin:0 0 6px}
+.PODFLOW-briefs small{color:#57697e}
+.PODFLOW-compareGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.PODFLOW-compareGrid figure{margin:0}
+.PODFLOW-compareGrid img{display:block;background:white;object-fit:contain;width:100%;height:216px;border-radius:6px}
+.PODFLOW-compareGrid figcaption{margin-top:4px;font-size:12px}
+.PODFLOW-audit p{margin:8px 0}

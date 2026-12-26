@@ -14,6 +14,7 @@ using Microsoft.Web.WebView2.Core;
 sealed partial class PODFLOWBridge {
   public sealed class Request {
     public int quantity {get;set;}
+    public int pilot {get;set;} public bool reviewConfirmed {get;set;}
     public int width {get;set;} public bool sessionConfirmed {get;set;}
     public int? workers {get;set;} public bool parallelConfirmed {get;set;}
     public int remaining {get;set;} public bool resumeConfirmed {get;set;}
@@ -41,13 +42,14 @@ sealed partial class PODFLOWBridge {
   public sealed class Session { public string id {get;set;} public string items {get;set;} }
   public sealed class Batch {
     public Session[] threads {get;set;}
+    public bool review {get;set;} public int pilot {get;set;} public int budget {get;set;}
     public string id {get;set;} public string state {get;set;} public string round {get;set;}
     public string source {get;set;} public string note {get;set;} public string art {get;set;}
     public int total {get;set;} public int workers {get;set;} public int width {get;set;}
     public int pid {get;set;} public int sessions {get;set;} public int parallel {get;set;}
   }
   public sealed class Job {
-    public string session {get;set;} public Batch queue {get;set;}
+    public string warning {get;set;} public string session {get;set;} public Batch queue {get;set;}
     public string workers {get;set;} public string round {get;set;} public string recipe {get;set;}
     public string model {get;set;} public string speed {get;set;}
     public string batch {get;set;} public string variant {get;set;} public string duplicate {get;set;}

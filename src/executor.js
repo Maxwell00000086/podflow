@@ -21,11 +21,68 @@ const PODFLOWRuns=(()=>{
       ${lastError?`<p class="PODFLOW-alert" role="alert">${esc(lastError)}</p>`:''}`
   }
   let available=[]
+  function trialSize(form,n,d){
+    if(n<2)return 0
+    if(chose.resume)return chose.resume.q.review?0:Math.min(chose.resume.q.pilot||0,n-1)
+    const choice=form.elements.trial.value
+    if(choice==='direct')return 0
+    if(choice==='one')return 1
+    if(n<=4)return 0
+    return Math.min(4,d.width||4)
+  }
+  function planned(brief,n,d,pilot){
+    const s=chose.resume
+    const used=new Set(s?.all.map(v=>parseInt(v.variant))||[])
+    const all=PODFLOWBatch.preflight(PODFLOWBatch.plans(brief,s?.q.total||n)).filter(x=>!used.has(x.index))
+    if(all.length!==n)throw Error('剩余任务已变化，请刷新进度。')
+    const list=pilot?all.slice(0,pilot):all
+    const rest=all.slice(list.length)
+    const chunk=d.width?[...PODFLOWBatch.groups(list,d.width),...(rest.length>1?PODFLOWBatch.groups(rest,d.width):[])]:[]
+    return {all,list,chunk}
+  }
+  function reviewPanel(s){
+    if(!s?.q.review)return ''
+    const original=inputs().find(x=>x.id===s.q.source)
+    const items=s.all.filter(j=>j.round===s.q.round&&j.status==='done')
+      .filter(j=>s.q.pilot||j.warning).sort((a,b)=>parseInt(a.variant)-parseInt(b.variant))
+    const figures=items.map(j=>{
+      const image=images.find(t=>t.id===j.images[0])
+      if(!image)throw Error('缺少首组候选，请先检查图片清单。')
+      return `<figure><img loading="lazy" src="https://media.podflow.invalid/PODFLOW-media/${image.sha}" alt="候选 ${esc(j.variant)}">
+        <figcaption>第 ${esc(j.variant)} 张 · ${esc(image.size)}${j.warning?`<p class="PODFLOW-alert">${esc(j.warning)}</p>`:''}</figcaption></figure>`
+    }).join('')
+    return `<section class="PODFLOW-audit">
+      <h3>核对底图与候选图</h3>
+      <p>先看两侧腋下到腰线的分界，再看领口、袖口、褶皱、文字和图案差异。发现失真请关闭窗口，调整要求后单独试图。</p>
+      <div class="PODFLOW-compareGrid"><figure>${pic(original.file,'确认底图')}<figcaption>确认底图</figcaption></figure>${figures}</div>
+      <label class="PODFLOW-check"><input type="checkbox" name="reviewed" required>我已核对本轮结果，允许继续派发余量。候选仍需单独选用。</label>
+    </section>`
+  }
+  function planPicker(el,preview){
+    const {all,list,chunk}=preview
+    const select=el.querySelector('select'),pre=el.querySelector('pre')
+    select.innerHTML=opts([...chunk.map((g,i)=>['g'+i,'主会话 '+(i+1)+' · 第 '+g.map(x=>x.index).join('、')+' 张'+(list.includes(g[0])?'':'（审图后预排）')]),
+      ...all.map((p,i)=>[String(i),'第 '+p.index+' 张 · '+p.name+(i>=list.length?'（审图后）':'')])],'0')
+    select.onchange=()=>{
+      const key=select.value
+      if(key[0]==='g'){
+        const indices=chunk[Number(key.slice(1))].map(p=>p.index)
+        pre.textContent=PODFLOWBatch.parentPrompt('PODFLOW · '+(chose.id||'批次编号待分配')+' · '+indices.join('/'),indices)
+      }else pre.textContent=PODFLOWBatch.promptFor({stage:'design',brief:all[Number(key)].prompt},!!chose.art)
+      pre.scrollTop=0
+    }
+    select.onchange()
+  }
   function settings(form,n){
     const el=form.elements,mode=n<2?'serial':el.strategy.value
     return PODFLOWBatch.distribution(n,mode,Number(el.perSession.value),Number(el.parallel.value),env?.capacity)
   }
-  function explain(d,n){
+  function explain(d,n,pilot=0){
+    if(d.width&&pilot&&pilot<d.width){
+      const rest=n-pilot
+      const more=rest===1?'另发 1 张':Math.ceil(rest/d.width)+' 个主会话，每组最多 '+d.width+' 张'
+      return '先开 1 个主会话出 '+pilot+' 张 · 审图后预排 '+more+' · 同时最多 '+Math.min(d.workers,Math.max(pilot,rest))+' 张'
+    }
     if(d.width){
       const tail=n%d.width
       return d.count+' 个 Codex 主会话 × 每组 '+d.width+' 张'+(tail?'（末组 '+tail+' 张）':'')+' · 同时最多 '+d.parallel+' 组、'+d.workers+' 张'
@@ -46,22 +103,27 @@ const PODFLOWRuns=(()=>{
     const chosen=el.parallel.value
     const d=settings(form,n||1)
     el.parallel.innerHTML=opts([['','自动 · 最多 '+d.max+(grouped?' 组':' 张')],...Array.from({length:d.max},(_,i)=>[String(i+1),(i+1)+(grouped?' 组':' 张')])],+chosen>d.max?'':chosen)
-    $('#PODFLOW-overview').textContent=explain(settings(form,n||1),n||1)
+    el.trial.closest('label').hidden=!many||!!resume
+    const pilot=trialSize(form,n,d)
+    $('#PODFLOW-overview').textContent=explain(settings(form,n||1),n||1,pilot)
+    $('#PODFLOW-pilotHint').textContent=pilot?'先提交 '+pilot+' 张，其余 '+(n-pilot)+' 张等你审图后再派发。':many?'确认后按所选并发数持续派发。':''
     $('#PODFLOW-limits').textContent=(grouped?'主会话在本地 Codex 留下记录，另计调度额度。':'')+
       (many?'本机估算可同时处理 '+(env?.capacity||1)+' 张。账号限额以服务返回为准。':'选择多张后可开启并行。')
   }
   function dashboard(s){
     const {q,done,running,pending,failed,busy,eta}=s
-    const title=({running:'派发中',paused:'已暂停',stopped:'已停止',finished:'已结束',failed:'已中断',interrupted:'执行器已退出'})[q.state]||'待核对'
+    const title=({running:'派发中',review:'等待审图',paused:'已暂停',stopped:'已停止',finished:'已结束',failed:'已中断',interrupted:'执行器已退出'})[q.state]||'待核对'
     const info=q.width?'本轮已开 '+q.sessions+' 个主会话 · 每组最多 '+q.width+' 张 · 同时最多 '+q.parallel+' 组':'独立任务 · 同时最多 '+q.workers+' 张'
     const threads=(q.threads||[]).filter(t=>t&&/^[a-f0-9-]{36}$/i.test(t.id))
     const buttons=busy?(pending?click('pause','暂停派发'):'')+click('stop','停止本批'):
-      pending?click('continue','继续未派发的 '+pending+' 张',true):''
+      pending?click('continue',(q.review?'审图后继续 · ':'继续未派发的 ')+pending+' 张',true):''
+    const flags=s.all.filter(j=>j.warning&&j.status==='done')
     return `<div class="PODFLOW-monitor">
-      <div class="PODFLOW-between"><b>${title} · ${done} / ${q.total} 张已完成</b><span>${eta?'预计还需约 '+eta+' 分钟':''}</span></div>
+      <div class="PODFLOW-between"><b>${title} · ${done} / ${q.total} 张已完成</b><span>${eta?(q.pilot?'首组':'本轮')+'预计还需约 '+eta+' 分钟':''}</span></div>
       <progress max="${q.total}" value="${done}" aria-label="本批完成图片"></progress>
       <div class="PODFLOW-statline">${[['已完成',done],['执行中',running],['未派发',pending],['需核对',failed]].map(([label,n])=>`<div><b>${n}</b>${label}</div>`).join('')}</div>
       <small>${esc(info)}</small>${q.note?`<p>${esc(q.note)}</p>`:''}
+      ${flags.length?`<div class="PODFLOW-alert">需单独复核 · 第 ${esc(flags.map(j=>parseInt(j.variant)).join('、'))} 张。已排除在批量分款之外。</div>`:''}
       ${threads.length?`<details class="PODFLOW-threads" data-batch="${esc(q.round)}"><summary>主会话记录 · ${threads.length}</summary><div>${threads.map(t=>{
         const items=s.all.filter(j=>j.session===t.id)
         const n=items.filter(j=>j.status==='done').length
@@ -121,10 +183,12 @@ const PODFLOWRuns=(()=>{
   function compose(preset={}){
     const {stage='plan',source='',title='',brief='',parent='',id='',art=null}=preset
     const quantity=preset.quantity||1
+    const saved=PODFLOWBatch.resumeSetup(preset.resume?.q,quantity)
     options=inputs()
     chose={parent,id,art,resume:preset.resume,spu:preset.spu||'',color:preset.color||'',mode:preset.mode,purpose:preset.purpose||'',ticket:preset.ticket||'',target:preset.target,before:preset.before,extra:preset.extra||[]}
     const items=[['','不发送图片'],...options.map(x=>[x.id,x.id+' · '+x.name])]
     pop(chose.resume?'继续本批 · 只发未派发的 '+quantity+' 张':'交给 Agent',`<form id="PODFLOW-runform">
+      ${reviewPanel(chose.resume)}
       ${field('title','任务名',title,'例如 华夫格长袖 · 看台人浪','required maxlength="120"'+(id?' readonly':''))}
       <div class="PODFLOW-pair">${select('stage','这一步做什么',Object.entries(labels),stage)}
       ${select('source','附带素材',items,source)}</div>
@@ -134,11 +198,13 @@ const PODFLOWRuns=(()=>{
       <section id="PODFLOW-dispatch" class="PODFLOW-dispatch" hidden>
         <div class="PODFLOW-between"><b>派发方式</b><button id="PODFLOW-hundred" type="button">100 张 · 25 × 4</button></div>
         <div class="PODFLOW-modes">
-          ${select('strategy','执行模式',[['serial','顺序执行'],['pool','多 Agent 并行'],['sessions','Codex 分组会话']],chose.resume?.q.width?'sessions':'serial')}
-          ${select('perSession','每个会话',Array.from({length:8},(_,i)=>[String(i+1),(i+1)+' 张']),String(chose.resume?.q.width||4))}
+          ${select('strategy','执行模式',[['serial','顺序执行'],['pool','多 Agent 并行'],['sessions','Codex 分组会话']],saved.mode)}
+          ${select('perSession','每个会话',Array.from({length:8},(_,i)=>[String(i+1),(i+1)+' 张']),String(saved.per))}
           ${select('parallel','同时运行',[['','自动']],'')}
         </div>
-        <strong id="PODFLOW-overview" aria-live="polite"></strong><small id="PODFLOW-limits"></small>
+        <strong id="PODFLOW-overview" aria-live="polite"></strong>
+        ${select('trial','首组审图',[['auto','大批量先审图（推荐）'],['one','先出 1 张'],['direct','直接执行整批']],'auto')}
+        <b id="PODFLOW-pilotHint"></b><small id="PODFLOW-limits"></small>
       </section>
       <section class="PODFLOW-accelerate" id="PODFLOW-performance" hidden>
         <label><input name="boost" type="checkbox"><span><b id="PODFLOW-model"></b><small id="PODFLOW-speedHint"></small></span></label>
@@ -152,15 +218,16 @@ const PODFLOWRuns=(()=>{
     if(chose.purpose||chose.spu||chose.resume)form.elements.stage.disabled=true
     if(chose.extra.length||chose.spu||chose.resume)form.elements.source.disabled=true
     const e=form.elements
+    if(saved.limit)e.parallel.append(new Option(saved.limit,saved.limit,true,true))
     $('#PODFLOW-hundred').onclick=()=>{
       const q=$('#PODFLOW-runQuantity')
       q.querySelector('[value="自定义"]').checked=true
       q.querySelector('input[type=number]').value=100
-      e.strategy.value='sessions';e.perSession.value='4';e.parallel.value=''
+      e.strategy.value='sessions';e.perSession.value='4';e.parallel.value='';e.trial.value='auto'
       choices()
     }
     e.strategy.onchange=e.perSession.onchange=()=>{e.parallel.value='';choices()}
-    e.parallel.onchange=choices
+    e.parallel.onchange=e.trial.onchange=choices
     $('#PODFLOW-runQuantity').oninput=choices
     form.elements.source.onchange=choices
     form.elements.boost.onchange=choices
@@ -203,18 +270,22 @@ const PODFLOWRuns=(()=>{
     }).join('')||click('detect','检查运行环境')
   }
   function noteEmpty(){note('请填写任务名和本次要求。')}
-  function confirmSpeed(profile,quantity,d,resuming){
+  function confirmSpeed(profile,quantity,d,resuming,preview,pilot){
     const alert=document.createElement('dialog')
     alert.id='PODFLOW-cost'
     alert.setAttribute('aria-labelledby','PODFLOW-costTitle')
-    alert.innerHTML=`<div class="PODFLOW-dlgtitle"><h2 id="PODFLOW-costTitle">${resuming?'确认继续派发':profile?'确认使用加速档':d.width?'确认新建 Codex 会话':'确认批量制图'}</h2></div>
+    alert.innerHTML=`<div class="PODFLOW-dlgtitle"><h2 id="PODFLOW-costTitle">${resuming?'确认继续派发':profile?'确认使用加速档':d.width?'确认新建 Codex 会话':quantity===1?'确认制图':'确认批量制图'}</h2></div>
       <div class="PODFLOW-dlgbody"><strong>${profile?esc(profileName(profile)):'Codex'} · 本次 ${quantity} 张</strong>
-      <b>${esc(explain(d,quantity))}</b>
+      <b>${esc(explain(d,quantity,pilot))}</b>
+      ${pilot?`<div class="PODFLOW-trial">先出 ${pilot} 张 · 余下 ${quantity-pilot} 张暂停等审。${d.width?'本轮启动 '+Math.ceil(pilot/d.width)+' 个主会话。':''}</div>`:''}
+      ${preview?`<details class="PODFLOW-briefs"><summary>查看派发前的提示词 · ${preview.all.length} 张已检查构图指令</summary>
+        <select aria-label="查看主会话和单张任务的提示词"></select><pre></pre><small>独立任务共用已确认底图。不同指令仍可能产生相似图片。</small></details>`:''}
       <p class="PODFLOW-alert">${profile?'加速档会增加 Codex 额度消耗。':''}每张图使用独立制图任务，消耗图像与模型额度。并发会加快额度消耗，可能触发限流，停止无法撤回已发请求。</p>
       ${d.width?'<p>将通过 Codex App Server 新建具名主会话，保留本地会话记录。每组还需一次模型调度，会额外消耗额度。分组功能为实验性，实际并发受设备与服务限制。</p>':''}
       <p>${resuming?'仅继续原批次尚未派发的编号。已派发、失败和已完成的编号均跳过。':''}确认后发送本次制图指令与所选附件。遇错停止补位，已发任务可能继续完成。</p>
       <div class="PODFLOW-row"><button type="button" class="PODFLOW-btn" autofocus>取消</button>
-      <button type="button" class="PODFLOW-btn PODFLOW-primary">确认并开始制图</button></div></div>`
+      <button type="button" class="PODFLOW-btn PODFLOW-primary">${pilot?'确认先出 '+pilot+' 张':'确认并开始制图'}</button></div></div>`
+    if(preview)planPicker(alert.querySelector('.PODFLOW-briefs'),preview)
     document.body.append(alert)
     return new Promise(resolve=>{
       const [cancel,start]=alert.querySelectorAll('button')
@@ -233,6 +304,8 @@ const PODFLOWRuns=(()=>{
     if(provider!=='queue'&&!f.reportValidity())return
     const quantity=chose.resume?.pending||(stage==='design'&&provider!=='queue'?PODFLOWBatch.read($('#PODFLOW-runQuantity')):1)
     const d=settings(f,quantity)
+    const pilot=trialSize(f,quantity,d)
+    const preview=stage==='design'&&provider==='codex'?planned(note,quantity,d,pilot):null
     const accelerate=provider==='codex'&&stage!=='plan'&&el.boost.checked
     let performance={}
     if(accelerate){
@@ -240,10 +313,10 @@ const PODFLOWRuns=(()=>{
       if(!fast||el.boost.dataset.model!==fast.model||el.boost.dataset.tier!==fast.speed)throw Error('请重新核对 Codex 速度选项。')
       performance={model:fast.model,speed:fast.speed,fastConfirmed:true}
     }
-    if(accelerate||quantity>1||chose.resume){
-      if($('#PODFLOW-cost')||!await confirmSpeed(accelerate?performance:null,quantity,d,!!chose.resume))return
+    if(preview||accelerate||quantity>1||chose.resume){
+      if($('#PODFLOW-cost')||!await confirmSpeed(accelerate?performance:null,quantity,d,!!chose.resume,preview,pilot))return
       if(!f.isConnected||!dialog.open||inFlight||accelerate&&(!el.boost.checked||performance.model!==env?.acceleration?.model||performance.speed!==env?.acceleration?.speed))return
-      Object.assign(performance,{width:d.width,workers:d.workers,parallelConfirmed:true,sessionConfirmed:!!d.width})
+      Object.assign(performance,{pilot,reviewConfirmed:el.reviewed?.checked===true,width:d.width,workers:d.workers,parallelConfirmed:true,sessionConfirmed:!!d.width})
     }
     lastError='';inFlight=true;choices()
     if(!chose.id&&!chose.spu&&!chose.target){
@@ -272,7 +345,7 @@ const PODFLOWRuns=(()=>{
     return readFile(new File([blob],item.id+'.'+(blob.type==='image/jpeg'?'jpg':'png'),{type:blob.type}))
   }
   function candidates(j){
-    return available.filter(v=>v.batch===j.batch&&v.status==='done'&&v.stage==='design'&&!v.duplicate&&!findAccepted(v)&&
+    return available.filter(v=>v.batch===j.batch&&v.status==='done'&&v.stage==='design'&&!v.duplicate&&!v.warning&&!findAccepted(v)&&
       v.source===j.source&&v.spu===j.spu&&images.some(i=>i.id===v.images[0]))
       .sort((a,b)=>parseInt(a.variant)-parseInt(b.variant))
   }
@@ -327,7 +400,7 @@ const PODFLOWRuns=(()=>{
     const bound=j.spu&&db.products.find(p=>p.id===j.spu&&p.ref===src.r.id&&p.bid===src.b?.id)
     if(j.spu&&!bound)throw Error('原商品或底图已经变化，请回到原工作区。')
     if(!base&&!src.b?.ok)throw Error('请先核实所用底图。')
-    pop(base?'采用这张底图':'转入商品与规格',`${pic(file,item.role,'PODFLOW-reviewpic')}${file.w!==src.file.w||file.h!==src.file.h?`<p class="PODFLOW-alert">尺寸与底图不同 · ${size(src.file)} → ${size(file)}。请核查裁切和轮廓。</p>`:''}
+    pop(base?'采用这张底图':'转入商品与规格',`${j.warning?`<p class="PODFLOW-alert">${esc(j.warning)}。请单独对照底图，失真或重复时关闭此窗口。</p>${pic(src.file,'原底图','PODFLOW-reviewpic')}`:''}${pic(file,item.role,'PODFLOW-reviewpic')}${file.w!==src.file.w||file.h!==src.file.h?`<p class="PODFLOW-alert">尺寸与底图不同 · ${size(src.file)} → ${size(file)}。请核查裁切和轮廓。</p>`:''}
       <p>${base?'采用后会保留旧底图，并使用这一版继续主题设计。':bound?'将这张图作为 '+esc(bound.id)+' 的候选图，保留原属性与已选商品图。':'为这张图新建商品草稿，随后填写颜色、尺码和价格。不会自动发布。'}</p>
       <button class="PODFLOW-btn PODFLOW-primary" id="PODFLOW-approve">我已核对，确认采用</button>`)
     $('#PODFLOW-approve').onclick=()=>{

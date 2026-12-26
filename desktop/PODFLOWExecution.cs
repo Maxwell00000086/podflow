@@ -20,7 +20,7 @@ sealed partial class PODFLOWBridge {
     }
     throw new FileNotFoundException("缺少 Node.js，请运行 Setup.cmd 并重启工作台。");
   }
-  string InvokeRunner(string message,bool web){
+  string InvokeRunner(string message,bool web,bool monitor){
     var file=Local("tools/runner.cjs");
     if(!File.Exists(file))throw new FileNotFoundException("缺少 tools/runner.cjs，请确认仓库完整。");
     var info=new ProcessStartInfo(Node(),"\""+file+"\""){
@@ -30,12 +30,30 @@ sealed partial class PODFLOWBridge {
     };
     using(var p=Process.Start(info)){
       var output=p.StandardOutput.ReadToEndAsync();
-      var errors=p.StandardError.ReadToEndAsync();
+      // PODFLOW · Maxwell · monitor our own runner, never infer a stalled process from a quiet image model.
+      long lastPulse=Stopwatch.GetTimestamp();
+      p.ErrorDataReceived+=(sender,e)=>{
+        if(e.Data=="PODFLOW-pulse")System.Threading.Interlocked.Exchange(ref lastPulse,Stopwatch.GetTimestamp());
+      };
+      p.BeginErrorReadLine();
       var bytes=Encoding.UTF8.GetBytes(message);
-      p.StandardInput.BaseStream.Write(bytes,0,bytes.Length);
-      p.StandardInput.Close();
-      p.WaitForExit();
-      errors.Wait();
+      // Keep the watchdog running even if the child never reads a large image attachment.
+      var input=Task.Run(()=>{
+        try{p.StandardInput.BaseStream.Write(bytes,0,bytes.Length);}
+        finally{p.StandardInput.Close();}
+      });
+      while(!p.WaitForExit(5000)){
+        if(!monitor||(Stopwatch.GetTimestamp()-System.Threading.Interlocked.Read(ref lastPulse))<180L*Stopwatch.Frequency)continue;
+        if(p.HasExited)break;
+        // This process was launched by this window. Never select tasks by executable name.
+        var end=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"taskkill.exe"),"/PID "+p.Id+" /T /F"){
+          CreateNoWindow=true,UseShellExecute=false
+        };
+        try{using(var child=Process.Start(end))child.WaitForExit(6000);}catch{}
+        if(!p.WaitForExit(2000))throw new TimeoutException("执行器 3 分钟未响应，无法确认已停止。请先核对 Codex 会话，不要重复提交。");
+        throw new TimeoutException("执行器 3 分钟未响应，已中断本轮。请检查已发结果，再继续未派发的编号。");
+      }
+      if(!input.Wait(5000)||!output.Wait(5000))throw new TimeoutException("执行器已退出但未交回结果，请在进度页核对本轮记录。");
       var reply=output.Result.Trim();
       if(reply.Length==0||reply.Length>(web?18*1024*1024:8192))throw new Exception("Unexpected runner reply");
       return reply;
@@ -52,11 +70,11 @@ sealed partial class PODFLOWBridge {
     if(probe)detecting=true;
     if(start)starting=true;
     try{
-      var reply=await Task.Run(()=>InvokeRunner(wire.Serialize(request),web));
+      var reply=await Task.Run(()=>InvokeRunner(wire.Serialize(request),web,start));
       core.PostWebMessageAsJson(reply);
       if(!probe&&!web)Snapshot(true);
     }catch(Exception ex){
-      var msg=ex is FileNotFoundException?ex.Message:"无法启动本地执行器。请检查 Node.js 版本、目录权限和工具文件。";
+      var msg=(ex is FileNotFoundException||ex is TimeoutException)?ex.Message:"无法启动本地执行器。请检查 Node.js 版本、目录权限和工具文件。";
       try{core.PostWebMessageAsJson(json.Serialize(new{type=request.op=="shopfiles"?"shopfiles":web?"webdata":"runIssue",token=request.token,message=msg}));}catch{}
     }finally{
       if(probe)detecting=false;

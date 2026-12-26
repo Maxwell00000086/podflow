@@ -113,7 +113,7 @@ function event(line){
   if(x.type==='error'&&/rate.?limit|usage.?limit|quota|429/i.test(x.message||x.error?.message||''))return {limited:true}
   if(x.type==='turn.failed'||x.type==='result'&&x.is_error)return {failed:true}
 }
-function execute({provider,kind,files,input,cwd,onEvent,stopped,timeout,profile}){
+function execute({provider,kind,files,input,cwd,onEvent,stopped,timeout,profile,signal}){
   const bin=find(provider)
   if(!bin)throw Error('未找到可执行的 Agent')
   return new Promise((resolve,reject)=>{
@@ -122,12 +122,22 @@ function execute({provider,kind,files,input,cwd,onEvent,stopped,timeout,profile}
     const stop=msg=>{
       if(why)return
       why=msg
-      if(!task.pid||task.exitCode!==null)return
-      if(win)cp.spawnSync(path.join(system,'taskkill.exe'),['/PID',String(task.pid),'/T','/F'],{windowsHide:true,timeout:5000,stdio:'ignore'})
-      else task.kill('SIGTERM')
+      if(task.pid&&task.exitCode===null){
+        if(win)cp.execFile(path.join(system,'taskkill.exe'),['/PID',String(task.pid),'/T','/F'],{windowsHide:true,timeout:5000},()=>{})
+        else task.kill('SIGTERM')
+      }
+      clearTimeout(timer);clearInterval(watch)
+      reaper=setTimeout(()=>{
+        if(task.exitCode===null)try{task.kill('SIGKILL')}catch{}
+        task.stdout.destroy();task.stderr.destroy();task.stdin.destroy();task.unref()
+        reject(Error(why))
+      },6000)
     }
+    let reaper
     const timer=setTimeout(()=>stop('执行超时，已停止。不会自动重试。'),timeout)
-    const watch=setInterval(()=>{if(stopped())stop('已按要求停止。')},500)
+    const watch=setInterval(()=>{try{if(stopped())stop('已按要求停止。')}catch{stop('控制记录不可读。')}},500)
+    const interrupt=()=>stop('工作台已请求中断。')
+    signal?.addEventListener('abort',interrupt,{once:true})
     function consume(line){
       const e=event(line)
       if(!e)return
@@ -152,8 +162,9 @@ function execute({provider,kind,files,input,cwd,onEvent,stopped,timeout,profile}
     })
     task.once('error',()=>{why='Agent 启动失败，请重新检查环境。'})
     task.once('close',code=>{
-      clearTimeout(timer);clearInterval(watch)
+      signal?.removeEventListener('abort',interrupt)
       if(buffer)consume(buffer)
+      clearTimeout(timer);clearInterval(watch);clearTimeout(reaper)
       if(why||code!==0||!complete||failed)return reject(Error(why||diagnostic||'Agent 未成功结束，请检查登录、网络和模型可用性。'))
       resolve({thread,result:result.trim()})
     })
@@ -161,7 +172,7 @@ function execute({provider,kind,files,input,cwd,onEvent,stopped,timeout,profile}
     task.stdin.end(input,'utf8')
   })
 }
-module.exports={find,detect,fastest,environment,probeOne,event,command,execute,capture}
+module.exports={inspect:(file,base)=>require('./quality.cjs').inspect(file,base,find('pwsh')),find,detect,fastest,environment,probeOne,event,command,execute,capture}
 if(require.main===module){
   if(process.argv[2]==='login'){
     const bin=find('codex')

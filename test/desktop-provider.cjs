@@ -8,6 +8,11 @@ const codex={id:'codex',name:'Codex QA',ready:true,images:true}
 const environment=()=>({agents:[codex,{id:'claude',name:'QA',ready:false,images:false}],acceleration,capacity:8,sessions:true})
 let n=0
 async function execute({profile,kind,input,files,onEvent}){
+  if(!profile){
+    const slot=input.match(/第 ([12]) \/ 2 张/)?.[1]
+    if(!slot)throw Error('Incorrect sample prompt')
+    return {thread:slot,result:'Local pilot fixture'}
+  }
   if(profile?.model!==acceleration.model||profile.speed!==acceleration.speed||kind!=='design'||files.length!==1||
     !input.includes('PODFLOW 制图任务')||!input.includes('同批设计不重复')||!input.includes('第 '+(++n)+' / 2 张'))throw Error('Incorrect speed request or prompt')
   const base=path.join(sandbox,'04_成图','PODFLOW-001','PODFLOW-001-B001.png')
@@ -35,4 +40,4 @@ async function session({onThread,group,submit,stop}){
   const stats=await submit(session)
   if(stats.done!==2)throw Error('Unexpected group result')
 }
-module.exports={session,capacity:()=>8,environment,fastest:()=>acceleration,execute,probeOne:()=>codex,generatedFile,find:name=>name==='pwsh'?{exe:'pwsh.exe'}:null}
+module.exports={inspect:(f,b)=>require('./quality.cjs').inspect(f,b,{exe:'pwsh.exe'}),session,capacity:()=>8,environment,fastest:()=>acceleration,execute,probeOne:()=>codex,generatedFile,find:name=>name==='pwsh'?{exe:'pwsh.exe'}:null}

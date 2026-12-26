@@ -47,9 +47,9 @@ function registrar(prepare,refresh,verify){
   let pending=[],busy=false
   async function drain(){
     while(pending.length){
-      const entries=pending.splice(0),ready=[]
+      const entries=pending.splice(0,4),ready=[]
       for(const item of entries){
-        try{item.id=prepare(...item.args);ready.push(item)}
+        try{item.id=await prepare(...item.args);ready.push(item)}
         catch(e){item.reject(e)}
       }
       if(!ready.length)continue
@@ -68,4 +68,29 @@ function registrar(prepare,refresh,verify){
     if(!busy){busy=true;setImmediate(drain)}
   })
 }
-module.exports={capacity,selection,dispatch,registrar,ceiling}
+// The coordinator also owns a deadline. A broken provider may never resolve after cancellation.
+async function supervised(provider,args,onTimeout){
+  const {timeout,stopped,onEvent}=args
+  const abort=new AbortController()
+  let ended=false,timer,watch
+  const deadline=new Promise((_,reject)=>{
+    function stop(message){
+      if(ended)return
+      ended=true
+      onTimeout?.()
+      abort.abort()
+      reject(Error(message))
+    }
+    timer=setTimeout(()=>stop('执行超时，已请求中断。请核对已有结果，本编号不会自动重发。'),timeout)
+    watch=setInterval(()=>{
+      try{if(stopped())stop('已按要求停止。')}catch{stop('控制记录异常，已请求中断。')}
+    },500)
+  })
+  try{
+    return await Promise.race([deadline,provider.execute({...args,signal:abort.signal,
+      stopped:()=>abort.signal.aborted||stopped(),onEvent:event=>{if(!ended)onEvent(event)}})])
+  }finally{
+    ended=true;clearTimeout(timer);clearInterval(watch)
+  }
+}
+module.exports={capacity,selection,dispatch,registrar,ceiling,supervised}

@@ -370,3 +370,110 @@ test('主会话没派出任何任务时保留整批，改成直跑后可以继�
   await executeBatch(root,{...resume(),width:0},provider)
   assert.deepEqual(log,[1,2,3,4,5])
 })
+
+test('派发前检查构图差异，不能只靠修改序号或排除项冒充新稿',()=>{
+  const plans=batch.plans('同一球场',100)
+  assert.equal(batch.preflight(plans).length,100)
+  const copy={...plans[1],prompt:plans[0].prompt.replace('第 1 /','第 2 /')+'\n请避开此前已安排的构图与细节组合，尤其是 任意。'}
+  assert.throws(()=>batch.preflight([plans[0],copy,...plans.slice(2)]),/指令重复/)
+  assert.throws(()=>batch.preflight(plans.slice(1)),/错位/)
+  assert.match(batch.promptFor({stage:'design',brief:plans[99].prompt},true),/缝合腋窝/)
+})
+test('100 张先出四张并等待审图，取消或未核对不会发出余下 96 张',async t=>{
+  const {root,provider,req,log,queue,list,resume}=simulation(t)
+  await executeBatch(root,{...req,pilot:4},provider)
+  assert.equal(queue().state,'review')
+  assert.equal(queue().sessions,1)
+  assert.equal(queue().budget,8)
+  assert.equal(queue().workers,4)
+  assert.deepEqual(batch.resumeSetup(queue(),96),{mode:'sessions',per:4,limit:'2'})
+  assert.deepEqual(batch.resumeSetup({width:0,workers:2},67),{mode:'pool',per:4,limit:'2'})
+  assert.deepEqual(batch.resumeSetup({width:4,budget:4},3),{mode:'sessions',per:3,limit:'1'})
+  assert.equal(queue().review,true)
+  assert.equal(list().length,4)
+  const next=resume()
+  assert.equal(next.remaining,96)
+  await assert.rejects(executeBatch(root,next,provider),/核对首组/)
+  assert.equal(log.length,4)
+  await executeBatch(root,{...next,reviewConfirmed:true},provider)
+  assert.equal(queue().sessions,24)
+  assert.equal(queue().state,'finished')
+  assert.equal(log.length,100)
+  assert.equal(new Set(log).size,100)
+})
+test('主会话出图前失败时仍保留首组限制，不能无确认放行全批',async t=>{
+  const f=simulation(t,{total:12,workers:4,width:4})
+  const {provider,root,req,log,queue,resume}=f
+  provider.session=async()=>{throw Error('会话未就绪')}
+  await assert.rejects(executeBatch(root,{...req,pilot:4},provider))
+  const again={...resume(),width:0}
+  await assert.rejects(executeBatch(root,again,provider),/首组审图/)
+  assert.equal(log.length,0)
+  await executeBatch(root,{...again,pilot:4},provider)
+  assert.equal(log.length,4)
+  assert.equal(queue().review,true)
+})
+const quality=require('../tools/quality.cjs')
+const frame=(n,w=900,h=1200)=>({w,h,sketch:Buffer.alloc(24*24*3,n).toString('base64')})
+test('相近画面、画幅拉伸、与原图近似均提示，颜色明显变化不误退',()=>{
+  const prior=new Map([['test',frame(100).sketch]])
+  const check=image=>quality.assess({image,reference:frame(15)},prior)
+  assert.match(check(frame(101)),/疑似/)
+  assert.match(check(frame(121,1200,900)),/拉伸/)
+  assert.match(check(frame(16)),/底图过于接近/)
+  assert.equal(check(frame(220,1800,2400)),'')
+  assert.throws(()=>check({w:900,h:1200,sketch:'AAA'}),/采样不完整/)
+})
+test('文件不同但视觉相似时暂停，保留候选与警示 CSV，续跑沿用前一轮样本',async t=>{
+  const {provider,root,req,queue,resume,log,list}=simulation(t,{total:6,workers:1,width:0})
+  provider.inspect=async()=>({image:frame(140+log.length%2),reference:frame(20)})
+  await executeBatch(root,req,provider)
+  assert.equal(log.length,2)
+  assert.equal(queue().state,'review')
+  const job=run(root,['show',list().find(j=>j.variant==='2/6').id])
+  assert.match(job.warning,/疑似/)
+  assert.match(fs.readFileSync(path.join(root,'03_出图任务',job.images[0]+'.csv'),'utf8'),/异常，待复核/)
+  await assert.rejects(executeBatch(root,resume(),provider))
+  await executeBatch(root,{...resume(),reviewConfirmed:true},provider)
+  assert.equal(log.length,3)
+  assert.equal(queue().review,true)
+})
+test('卡死且不响应停止的执行器会超时，迟到的结果与事件不能恢复旧任务',async t=>{
+  const {root,provider,req,queue,resume,log,list}=simulation(t,{total:3,workers:1,width:0})
+  let late,aborted=false
+  const execute=provider.execute
+  provider.testDeadlineMs=60
+  provider.execute=async args=>{
+    log.push(1)
+    args.signal.addEventListener('abort',()=>{aborted=true})
+    return new Promise(resolve=>{late=()=>{args.onEvent({started:true});resolve({result:'late',thread:'late'})}})
+  }
+  await executeBatch(root,req,provider)
+  assert.ok(aborted)
+  assert.equal(log.length,1)
+  assert.equal(queue().state,'failed')
+  assert.match(queue().note,/超时/)
+  late()
+  await new Promise(r=>setImmediate(r))
+  assert.equal(list()[0].status,'failed')
+  assert.equal(list()[0].images.length,0)
+  delete provider.testDeadlineMs
+  provider.execute=execute
+  await executeBatch(root,resume(),provider)
+  assert.deepEqual(log,[1,2,3])
+  assert.equal(list().filter(j=>j.status==='done').length,2)
+})
+test('执行器原样退回白模时判为失败，不能重复登记空白结果',async t=>{
+  const {req,root,provider,list,log}=setup(t)
+  provider.execute=async call=>{
+    log.push(call.input)
+    return {thread:call.files[0],result:'ok'}
+  }
+  provider.generatedFile=file=>file
+  const job=await executeBatch(root,req,provider)
+  assert.equal(job.status,'failed')
+  assert.match(job.note,/与输入完全相同/)
+  assert.equal(list().length,1)
+  await assert.rejects(executeBatch(root,{op:'recover',id:req.id},provider),/只允许恢复/)
+  assert.equal(log.length,1)
+})
