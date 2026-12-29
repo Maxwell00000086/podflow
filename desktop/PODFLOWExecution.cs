@@ -28,6 +28,7 @@ sealed partial class PODFLOWBridge {
       RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
       StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8
     };
+    info.EnvironmentVariables["PODFLOW_WEB_HOST"]=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"PODFLOW.Web.exe");
     using(var p=Process.Start(info)){
       var output=p.StandardOutput.ReadToEndAsync();
       // PODFLOW · Maxwell · monitor our own runner, never infer a stalled process from a quiet image model.
@@ -71,6 +72,18 @@ sealed partial class PODFLOWBridge {
     if(start)starting=true;
     try{
       var reply=await Task.Run(()=>InvokeRunner(wire.Serialize(request),web,start));
+      if(request.op=="chromePrepare"&&reply.Contains("\"chromeReady\"")){
+        var dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"maxwell","PODFLOW","ChromeConnector");
+        if(Directory.Exists(dir))Process.Start(new ProcessStartInfo(dir){UseShellExecute=true});
+        var paths=new[]{Environment.SpecialFolder.ProgramFiles,Environment.SpecialFolder.ProgramFilesX86,Environment.SpecialFolder.LocalApplicationData};
+        foreach(var known in paths){
+          var chrome=Path.Combine(Environment.GetFolderPath(known),"Google","Chrome","Application","chrome.exe");
+          if(File.Exists(chrome)){
+            try{Process.Start(new ProcessStartInfo(chrome,"chrome://extensions/"){UseShellExecute=false});}catch{}
+            break;
+          }
+        }
+      }
       core.PostWebMessageAsJson(reply);
       if(!probe&&!web)Snapshot(true);
     }catch(Exception ex){

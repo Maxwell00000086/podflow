@@ -9,7 +9,9 @@ function capacity(cpus=os.availableParallelism(),free=os.freemem()){
 function selection(req,total,available){
   const n=req.workers??1
   if(!Number.isInteger(n)||n<1||n>Math.min(total,ceiling))throw Error('请核对本批并发数。')
-  if(n>1&&(req.provider!=='codex'||req.stage!=='design'||req.parallelConfirmed!==true))
+  const web=req.provider==='web'||req.provider==='mixed'
+  if(web&&(req.width||n>require('../src/batch.js').webCeiling||req.webConfirmed!==true))throw Error('网页批次请确认并发上限，不支持 Codex 分组。')
+  if(n>1&&((req.provider!=='codex'&&!web)||req.stage!=='design'||req.parallelConfirmed!==true))
     throw Error('请先确认并发制图及额度消耗。')
   const width=req.width??0
   if(!Number.isInteger(width)||width<0||width>8||width>total)throw Error('请核对每个会话的制图数。')

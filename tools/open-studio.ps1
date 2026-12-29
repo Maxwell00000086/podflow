@@ -1,8 +1,8 @@
-# PODFLOW · Maxwell · MIT · visible Windows desktop launcher. No downloads, rebuilds or background services.
+﻿# PODFLOW · Maxwell · MIT · visible Windows desktop launcher. No downloads, rebuilds or background services.
 param([switch]$Agents,[switch]$Themes,[switch]$Check)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
-$exe=Join-Path $root 'dist/PODFLOW-0.13.0/PODFLOW.exe'
+$exe=Join-Path $root 'dist/PODFLOW-0.15.0/PODFLOW.exe'
 if(!(Test-Path -LiteralPath $exe)){ $exe=Join-Path $root 'PODFLOW.exe' }
 . (Join-Path $PSScriptRoot 'active-version.ps1')
 $exe=Get-PODFLOWActiveExecutable $root $exe

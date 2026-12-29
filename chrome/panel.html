@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>PODFLOW · Chrome 连接</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f6fc;color:#18325b;font:15px/1.7 "Microsoft YaHei UI",sans-serif;margin:0}
+main{max-width:720px;margin:10vh auto;padding:28px}
+header{display:flex;align-items:baseline;gap:10px}b{letter-spacing:.6px;color:#2453df}small{color:#58718f}h1{font-size:25px;margin:24px 0 8px}
+article,section{padding:22px;border:1px solid #d6e0ed;border-radius:14px;background:white;margin:16px 0}
+button,a{background:#2858e7;color:white;border-radius:8px;text-decoration:none;border:0;display:inline-block;padding:10px 16px;cursor:pointer;font:inherit}
+button{background:#e7edff;color:#244dc4}strong{display:block}
+input{margin:8px 0;max-width:100%}p{margin:8px 0 16px}#state{color:#225d9c}
+</style>
+<main>
+<header><b>PODFLOW</b><small>by Maxwell　/　Chrome 连接 · 03</small></header>
+<h1 id="state">正在连接此电脑上的工作台…</h1>
+<p>请保留这个标签页。切回工作台选择生图渠道，确认后会在这个 Chrome 窗口打开新对话。只操作工作台新建的任务页。</p>
+<a href="https://chatgpt.com/" rel="noopener" target="_blank">查看 ChatGPT 登录状态 ↗</a>
+<button id="connect">重新连接</button>
+<div id="jobs"></div>
+<article><strong>收到图片后</strong><p>整批自动下载时，图片直接送入工作台，通过文件检查后自动关页。你可以切回工作台查看进度。有草稿或切换过会话的页面会保留。</p>
+<p>手动模式下，点图片放大后选「下载」。回传失败时可按序号选择刚下载的原图。请勿在任务页追加指令。</p>
+<small>连接仅在本机传递任务指令、附件和对应图片。关闭此连接页会中断回传，先停止批次。遇到异常不会自动重新生图。</small></article>
+</main>
+<script src="pair.js"></script>
+<script src="gpt-page.js"></script>
+<script src="transfer.js"></script>
+<script src="panel.js"></script>
+</html>

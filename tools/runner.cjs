@@ -2,7 +2,7 @@
 'use strict'
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),cp=require('node:child_process')
 const {run,check,validId,filesAt,verified}=require('./agent.cjs')
-const system=require('./providers.cjs'),vision=require('./vision.cjs')
+const system=require('./providers.cjs'),vision=require('./vision.cjs'),browser=require('./web-draw.cjs')
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex')
 const batch=require('../src/batch.js'),quality=require('./quality.cjs')
 const pool=require('./queue.cjs'),guard=Symbol('PODFLOW batch lock')
@@ -53,12 +53,17 @@ function candidateCSV(job,id,rel,started,plate=false){
   const rows=[['图片编号','商品型号','用途','版本','技能','提示词','参考图','生成工具','生成时间','目标比例','图片路径','审核状态','评审意见'],
     [id,job.spu||job.source.split('-').slice(0,2).join('-'),job.stage==='blank'?'底图候选':'主题候选',job.variant?'A'+job.variant.split('/')[0].padStart(3,'0'):'A001','PODFLOW Agent',job.prompt,job.source,job.speed?'Codex CLI · 请求 '+job.model+' / '+job.speed:'Codex CLI',started,'沿用原图',rel,job.duplicate?'同批重复，已退回':job.warning?'异常，待复核':'候选，待审核',job.duplicate?'重复文件 '+job.duplicate:job.warning||'已记录发送给 Codex 的实际指令，未核实图像工具内部改写。']]
 
+  if(job.provider==='web'){
+    rows[1][7]='ChatGPT 网页'
+    if(!job.duplicate&&!job.warning)rows[1][12]='本次网页任务的实际指令。下载后已隔离核对。'
+  }
+  if(job.parent&&job.artHash)rows[1][6]+=' + 参考样品 '+job.parent+' · SHA256 '+job.artHash
   if(job.mapping){
     const r=rows[1]
     r[2]=plate?'平面印花':'分片映射候选'
     r[4]=plate?'PODFLOW · 印花原画':'PODFLOW · 通用衣片映射'
     if(plate){
-      r[6]=job.mapping==='local'?'用户提供的平面印花':'主题要求'+(job.artHash?' · 参考图 SHA256 '+job.artHash:'')
+      r[6]=job.mapping==='local'?'用户提供的平面印花':'主题要求'+(job.artHash?' · 参考图 SHA256 '+job.artHash:'')+(job.parent?' · 来源 '+job.parent:'')
       if(job.mapping==='local')r[7]='本地导入'
       r[9]='印花原幅'; r[11]='映射素材';r[12]='印花文件 SHA256 '+job.printHash
     }else{
@@ -172,8 +177,46 @@ function recipe(source,plans,req){
     return sha(bytes)
   }
   const art=req.art?hash(req.art):''
-  const key=sha(JSON.stringify([source.space,source.spu,source.context,source.color,req.source,hash(req.input),art,plans.map(v=>v.prompt),...(req.mapping?[req.mapping,panels.version]:[])]))
+  const key=sha(JSON.stringify([source.space,source.spu,source.context,source.color,req.source,hash(req.input),art,plans.map(v=>v.prompt),...(req.mapping?[req.mapping,panels.version]:[]),...(req.seeds?.length?[req.seeds]:[])]))
   return {key,art}
+}
+// PODFLOW · Maxwell · resolve exact local references in the active flow before any paid work.
+function seriesReferences(root,source,req,resume,seen,sketches){
+  const rows=req.seeds
+  if(!rows?.length)return []
+  check(!req.art&&req.mapping!=='local'&&source.space&&source.context,'请使用已确认的样品与底图，不得另附图案。')
+  const scope={...source,source:req.source}
+  const baseHash=sha(Buffer.from(req.input.split(',')[1],'base64'))
+  const folder=location(root,'flows',source.space,source.spu||source.context)
+  const history=[]
+  for(const name of fs.readdirSync(folder)){
+    if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}\.job$/.test(name))continue
+    const id=name.slice(0,-4)
+    if(id===source.id)continue
+    const q=readQueue(root,id)
+    if(q?.seeds?.length&&q.source===req.source)history.push({queue:q})
+  }
+  return rows.map(row=>{
+    const id=validId(row.id)
+    check(id!==source.id&&fs.existsSync(filesAt(folder,[id+'.job'])),'样品不在当前流程。')
+    const j=run(root,['show',id])
+    check(batch.eligible(j,scope)&&j.sourceHash===baseHash,'样品已退回、未完成或与当前白模不符。')
+    if(!resume)check(row.offset===batch.nextOffset(id,history),'该样品已有更新的生产计划，请刷新后重新选样。')
+    const proof=verified(root,j.images[0])
+    const art=j.printId?verified(root,'PODFLOW-PRINT-'+id):proof
+    check(!j.printId||j.printId===art.id&&j.printHash===art.sha,'平面印花与原记录不符。')
+    check(art.sha===row.sha&&art.sha!==baseHash,'参考样品已变化，请重新选样。')
+    const file=filesAt(root,art.path.split('/'))
+    check(fs.statSync(file).size<=(req.provider==='codex'?25:20)*1024*1024,'样品超过当前渠道的附件上限。')
+    seen.set(proof.sha,proof.id)
+    if(j.sketch)sketches.set(proof.id,j.sketch)
+    return {id,sha:row.sha,file}
+  })
+}
+function referenceInput(ref){
+  const bytes=fs.readFileSync(ref.file)
+  check(sha(bytes)===ref.sha,'派发前发现样品已变化，未提交本张。')
+  return 'data:image/'+format(bytes).replace('jpg','jpeg')+';base64,'+bytes.toString('base64')
 }
 function remainingPlans(root,source,plans,previous,seen,sketches){
   const pending=[]
@@ -252,8 +295,20 @@ async function auditGroup(root,q,req,provider,stopped,ready,refresh){
   }
 }
 async function executeBatch(root,req,provider=system){
+  if(req.webHost==='chrome'&&['web','mixed'].includes(req.provider)&&['execute','continueBatch'].includes(req.op)){
+    const chrome=require('./chrome.cjs')
+    check(chrome.available(),'请先准备 Chrome 扩展并保留连接页。')
+    const link=chrome.create(chrome.secret())
+    try{return await runBatch(root,req,{...provider,web:link})}
+    finally{link.stop()}
+  }
+  return runBatch(root,req,provider)
+}
+async function runBatch(root,req,provider){
   if(req.op==='stop'||req.op==='pause')return controlJob(root,req)
   const resume=req.op==='continueBatch'
+  const web=req.provider==='web'||req.provider==='mixed'
+  if(web&&['execute','continueBatch'].includes(req.op))browser.authorize(req)
   let profile=null
   if((req.op==='execute'||resume)&&(req.model||req.speed||req.fastConfirmed)){
     profile=require('./speed.cjs').assertSelection(req,await provider.fastest())
@@ -262,7 +317,7 @@ async function executeBatch(root,req,provider=system){
     check((!req.quantity||req.quantity===1)&&(!req.workers||req.workers===1)&&!req.width,'只有商品设计支持多张。')
     return executeJob(root,req,provider,null,profile)
   }
-  check(req.provider==='codex'&&req.stage==='design'&&req.input&&/^(MX|PODFLOW)-\d+-B\d+$/.test(req.source)&&!req.extra?.length,'请确认 Codex 及商品底图。')
+  check((req.provider==='codex'||web)&&req.stage==='design'&&req.input&&/^(MX|PODFLOW)-\d+-B\d+$/.test(req.source)&&!req.extra?.length,'请确认生图渠道及商品底图。')
   const id=validId(req.id),unlock=exclusive(root,id)
   try{
     const source=run(root,['show',id]),previous=readQueue(root,id)
@@ -270,10 +325,15 @@ async function executeBatch(root,req,provider=system){
     check(!source.purpose&&(resume?req.resumeConfirmed===true&&previous&&previous.round===req.round:
       source.status==='queued'&&!previous&&!source.batch),'请核对批次状态及续跑确认，不可重复提交。')
     const mapping=req.mapping||''
+    check(!resume||req.provider===(previous.channel||'codex')&&(!web||(req.webHost||'embedded')===(previous.webHost||'embedded')),'续跑需沿用原生图渠道，避免跨渠道重发。')
     check(!mapping||(['print','local'].includes(mapping)&&req.mapConfirmed===true),'请确认本次白模分区与印花映射。')
     check(!resume||mapping===(previous.mapping||''),'不能在续跑时切换映射方式。')
     check(mapping!=='local'||(req.quantity===1&&req.art&&!profile),'本地映射每次使用一张已有平面图，请关闭制图加速。')
-    const plans=batch.preflight(batch.plans(source.brief,req.quantity??1))
+    if(req.seeds!=null)check(Array.isArray(req.seeds)&&req.seeds.length>0&&req.seeds.length<=batch.max,'样品数量不正确。')
+    const seeds=req.seeds?.map(({id,sha,offset,aim})=>({id,sha,offset,aim}))
+    if(resume)check(JSON.stringify(seeds||[])===JSON.stringify(previous.seeds||[]),'续跑不能替换样品、方向或序号。')
+    req={...req,seeds}
+    const plans=batch.preflight(batch.productionPlans(source.brief,req.quantity??1,seeds))
     if(previous?.review)check(req.reviewConfirmed===true,'请先核对首组图片或异常候选，再确认继续。')
     check(!req.vision||req.visionConfirmed===true,'请确认本次独立视觉审核及模型消耗。')
     const pilot=req.pilot??0
@@ -282,19 +342,24 @@ async function executeBatch(root,req,provider=system){
     const {key,art}=recipe(source,plans,req)
     if(mapping&&req.art)check(art!==sha(Buffer.from(req.input.split(',')[1],'base64')),'印花与白模是同一个文件，请更换印花。')
     if(resume)check(previous.recipe===key&&previous.total===plans.length,'底图、图案、构图或商品已变化，未续跑。')
-    const info=provider.probeOne('codex')
-    check((info.ready||mapping==='local'&&!req.vision)&&(info.images||mapping==='local'),info.reason||'请检查 Codex 图像功能及 PowerShell 7。')
-    const seen=new Map(),sketches=new Map(),pending=remainingPlans(root,source,plans,previous,seen,sketches)
+    const codexDraw=req.provider!=='web'&&mapping!=='local'
+    const info=codexDraw||req.vision?provider.probeOne('codex'):null
+    check(!info||info.ready&&(!codexDraw||info.images),info?.reason||'请检查 Codex 功能和独立审核设置。')
+    const seen=new Map(),sketches=new Map()
+    const references=seriesReferences(root,source,req,resume,seen,sketches)
+    const pending=remainingPlans(root,source,plans,previous,seen,sketches)
     check(pending.length&&(!resume||req.remaining===pending.length),'未派发数量已变化，请刷新后重新核对。')
     if(resume)check(pilot===(previous.pilot&&!previous.review?Math.min(previous.pilot,pending.length-1):0),'请重新核对首组审图设置。')
     const scheduled=pilot?pending.slice(0,pilot):pending
     const available=provider.capacity||pool.capacity
     const {workers:budget,width}=pool.selection(req,pending.length,available)
+    const webCount=scheduled.filter(p=>batch.lane(req.provider,p.index)==='web').length
+    if(webCount)await (provider.web||browser).preflight()
     const parallel=width?Math.min(Math.ceil(scheduled.length/width),Math.max(1,Math.floor(budget/width))):Math.min(budget,scheduled.length)
     const workers=Math.min(scheduled.length,width?Math.min(budget,parallel*width):budget)
     const round=crypto.randomUUID()
-    const q={schema:1,id,round,recipe:key,art,mapping,source:req.source,total:plans.length,budget,workers,width,parallel,pilot,vision:!!req.vision,review:false,
-      pid:process.pid,state:'running',sessions:0,threads:[],note:''}
+    const q={schema:1,id,round,recipe:key,art,mapping,channel:req.provider,webHost:web?req.webHost||'embedded':'',webCount,source:req.source,total:plans.length,budget,workers,width,parallel,pilot,vision:!!req.vision,review:false,
+      seeds,pid:process.pid,state:'running',sessions:0,threads:[],note:''}
     saveQueue(root,q)
     // One writer owns both perceptual checks and the gallery. Simultaneous results cannot miss a match.
     let warning=''
@@ -324,8 +389,11 @@ async function executeBatch(root,req,provider=system){
       const jobId=plan.index===1?id:id+plan.suffix
       try{
         if(plan.index>1&&!fs.existsSync(location(root,'jobs',jobId+'.json')))nextJob(root,source,jobId)
-        const group={model,plan,seen,batchId:id,info,round,workers,session,recipe:key,registerOne,stopped,suspend,guard}
-        const result=await executeJob(root,{...req,op:'execute',id:jobId},provider,group,profile)
+        const lane=batch.lane(req.provider,plan.index)
+        const group={model,plan,seen,batchId:id,info:lane==='web'?browser.identity:info||{name:'Codex'},round,workers,session,recipe:key,registerOne,stopped,suspend,guard}
+        const ref=references[plan.seed]
+        const attachment=ref?{parent:ref.id,art:referenceInput(ref)}:{}
+        const result=await executeJob(root,{...req,...attachment,provider:lane,op:'execute',id:jobId},provider,group,profile)
         if(result.status!=='done')suspend(result)
         else if((pilot||warning)&&!q.review){q.review=true;saveQueue(root,q)}
         if(q.vision&&result.status==='done'){
@@ -398,7 +466,8 @@ async function executeBatch(root,req,provider=system){
         }
       }
       const unit=width||1
-      const size=q.vision?Math.max(unit,Math.floor(Math.max(4,workers)/unit)*unit):scheduled.length
+      // Finish downloads, close owned windows and audit this wave before opening more pages.
+      const size=web?workers:q.vision?Math.max(unit,Math.floor(Math.max(4,workers)/unit)*unit):scheduled.length
       for(let start=0;start<scheduled.length&&!halted();start+=size){
         if(!model)q.note=''
         saveQueue(root,q)
@@ -433,7 +502,7 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
   let claimed=false,work
   try{
     if(req.op==='recover'){
-      check(j.status==='blocked'&&j.provider==='codex'&&j.stage!=='plan','只允许恢复已生成的候选图')
+      check(j.status==='blocked'&&['web','codex'].includes(j.provider)&&j.stage!=='plan','只允许恢复已生成的候选图')
       const image=await register(root,j,location(root,'runs',id,'candidate.bin'),j.attempt,provider.refreshList)
       run(root,rel('resume'))
       if(j.duplicate)return run(root,rel('fail','--image',image,'--note','候选图与本批已有文件相同，已退回。'))
@@ -441,7 +510,9 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
     }
     const {stage}=req,source=req.source||'',parent=req.parent||''
     check(req.op==='execute'&&j.status==='queued'&&['plan','blank','design'].includes(stage),'需求已处理，或步骤无效。')
-    check(['codex','claude'].includes(req.provider),'执行者不可用。')
+    check(['codex','claude','web'].includes(req.provider),'执行者不可用。')
+    const web=req.provider==='web'
+    if(web)browser.authorize(req)
     if(parent)validId(parent)
     check(typeof source==='string'&&(!source||/^(?:MX|PODFLOW)-\d+(-[BD]\d+)?$/.test(source)),'版型编号无效。')
     const isPic=stage!=='plan'
@@ -450,12 +521,13 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
     const extra=req.extra||[]
     check(Array.isArray(extra)&&(!extra.length||stage==='plan'&&req.provider==='codex'&&source&&extra.length<=5),'集合只支持 Codex 文字方案，每次最多 6 张。')
     check(!j.purpose||stage==='plan','参考发散和商品属性只接受文字方案。')
-    const info=group?.info||provider.probeOne(req.provider)
+    const info=group?.info||(web?browser.identity:provider.probeOne(req.provider))
     const model=group?.model,local=model&&req.mapping==='local'
     check(!req.mapping||model,'分片映射须通过批次入口执行。')
     check(info.ready||local,info.reason)
     check(!(req.provider==='claude'&&req.input),'Claude 当前仅支持无附件文字方案。')
     check(!isPic||info.images||local,'未就绪，请检查图像功能及 PowerShell 7。')
+    if(web&&!group)await (provider.web||browser).preflight()
     work=fs.mkdtempSync(path.join(os.tmpdir(),'PODFLOW-step-'))
     const files=[]
     if(req.input)files.push(inputFile(req.input,work,'base'))
@@ -464,6 +536,7 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
     const sourceHash=files.length?sha(fs.readFileSync(files[0])):''
     const attempt=new Date().toISOString(),started=Date.now()
     Object.assign(j,{stage,source,parent,provider:req.provider,sourceHash,attempt,mode:req.mode==='保留原色'?'保留原色':'中性白坯',agent:info.name})
+    if(req.seeds?.length)j.artHash=sha(fs.readFileSync(files[1]))
     if(model){
       check(model.key===panels.version+'-'+sourceHash,'白模在制图前已变更。')
       Object.assign(j,{mapping:req.mapping,geometry:model.key,cacheHit:String(model.reused),scanThread:model.info.thread,
@@ -485,12 +558,15 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
     }
     const stopped=group?.stopped||(()=>fs.existsSync(mark(root,id)))
     check(!stopped(),'已按要求停止。')
-    const response=local?{thread:'',result:'已使用本地印花。'}:await pool.supervised(provider,{kind:stage,provider:req.provider,profile,
+    const response=local?{thread:'',result:'已使用本地印花。'}:await pool.supervised(web?(provider.web||browser):provider,{kind:stage,provider:req.provider,profile,
+      ...(web?{autoDownload:req.autoDownload===true,variant:j.variant||'1/1'}:{}),
       files:model?files.slice(1):files,input:j.prompt,cwd:work,stopped,
       timeout:provider.testDeadlineMs||(isPic?900000:300000),onEvent:e=>{
         if(e.failed||e.limited)group?.suspend()
-        if(e.thread)log(1,'已建立独立会话。')
-        if(e.started)log(2,isPic?'Codex 正在处理所选图片。':'正在编写文字方案。')
+        if(e.thread)log(1,web?'已打开独立网页，正在准备附件。':'已建立独立会话。')
+        if(e.started)log(2,web?'网页已提交，等待成图。':isPic?'Codex 正在处理所选图片。':'正在编写文字方案。')
+        if(web&&e.receiving)run(root,rel('progress','--done','2','--note','本张原图已下载，正在核对文件、尺寸和输入附件。'))
+        if(web&&e.waiting)run(root,rel('progress','--done','2','--note','请在本张 ChatGPT 网页中点击图片的下载按钮，下载后会自动接回。'))
         if(e.drawing&&isPic)log(2,'图像工具正在处理。')
       }},group?.suspend)
     check(!stopped(),'已按要求停止。')
@@ -500,7 +576,9 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
       return run(root,rel('finish','--note','文字已返回，请审阅后选择下一步。'),{result})
     }
     j.drawThread=response.thread
-    let output=local?files[1]:provider.generatedFile?provider.generatedFile(response.thread,started):generatedFile(response.thread,started)
+    let output=local?files[1]:web?path.join(work,'web-result.bin'):provider.generatedFile?provider.generatedFile(response.thread,started):generatedFile(response.thread,started)
+    if(web)browser.verify(output,files)
+    if(req.seeds?.length)check(sha(fs.readFileSync(output))!==j.artHash,'返回了参考样品原件，已暂停扩款。')
     if(model){
       log(2,'平面印花已就绪，正在按白模明暗和袖缝分片映射。')
       const plate=fs.readFileSync(output)
@@ -540,7 +618,7 @@ async function executeJob(root,req,provider=system,group=null,profile=null){
   }finally{
     unlock()
     if(work)for(const name of fs.readdirSync(work)){
-      if(/^(mapped|base|motif|ref[0-4])\.(jpg|png|webp)$/.test(name))fs.unlinkSync(path.join(work,name))
+      if(/^(mapped|base|motif|ref[0-4])\.(jpg|png|webp)$|^web-result\.bin(\.crdownload)?$/.test(name))fs.unlinkSync(path.join(work,name))
     }
     if(work&&!fs.readdirSync(work).length)fs.rmdirSync(work)
   }
@@ -557,7 +635,12 @@ if(require.main===module){
     delete process.env.MAXWELL_SHOPIFY_STORE
     delete process.env.MAXWELL_SHOPIFY_READ_TOKEN
     if(req.op==='webref'||req.op==='webimage')return respond(await require('./reference.cjs').request(req))
-    if(req.op==='detect')return respond({type:'environment',...await system.environment()})
+    if(req.op==='chromePrepare'){
+      const dir=require('./chrome.cjs').prepare()
+      return respond({type:'chromeReady',dir})
+    }
+    if(req.op==='chromeCheck'||req.op==='chromeLoginCheck')return respond(await require('./chrome.cjs').status(req.op==='chromeLoginCheck'))
+    if(req.op==='detect')return respond({type:'environment',...await system.environment(),web:browser.available(),chrome:require('./chrome.cjs').available()})
     // A quiet model is normal. Only absence of a runner pulse signals an unresponsive event loop.
     let pulse
     if(['execute','continueBatch','recover'].includes(req.op)){

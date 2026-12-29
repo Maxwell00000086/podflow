@@ -547,6 +547,28 @@ nav .PODFLOW-live:before{position:absolute;right:0;top:calc(50% - 17px)}
 .PODFLOW-count input:checked+span{background:#2858e7;color:white;border-color:#2858e7}
 .PODFLOW-count input:focus-visible+span{outline:2px solid #698cf7;outline-offset:2px}
 .PODFLOW-count small{color:#586785;font-size:12px;line-height:1.5}
+/* PODFLOW · Maxwell · provider choice and per-batch browser consent */
+.PODFLOW-channel{margin:16px 0;min-inline-size:0}
+.PODFLOW-channel>div{grid-template-columns:1fr 1.5fr 1.2fr}
+.PODFLOW-channel>div:has(label[hidden]){grid-template-columns:1fr 1fr}
+.PODFLOW-channel>div>label{min-width:0}
+.PODFLOW-channel>div>label span{white-space:normal;line-height:1.4}
+.PODFLOW-channel>div>label:has(input:disabled){cursor:default;opacity:.8}
+#PODFLOW-webOptions{background:#f5f8ff;border:1px solid #cbdaf6;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.55;color:#233d65}
+#PODFLOW-webOptions p{margin:4px 0;color:#244eae}
+#PODFLOW-webOptions summary{cursor:pointer;font-weight:600;padding-top:8px}
+#PODFLOW-webOptions .PODFLOW-check{display:flex;gap:8px;align-items:flex-start;margin:8px 0 5px}
+#PODFLOW-webOptions .PODFLOW-check input{width:16px;height:16px;flex:none}
+#PODFLOW-connectionStatus{color:#895315;flex:1;min-width:140px}
+#PODFLOW-connectionStatus[data-live=true]{color:#04775e}
+#PODFLOW-firstChrome ol{padding-inline-start:22px;color:#425877;line-height:1.7}
+#PODFLOW-dirPath{display:block;overflow-wrap:anywhere;padding:8px 10px;background:white;border:1px solid #d5e1f7;margin-bottom:10px;border-radius:6px}
+#PODFLOW-firstChrome small{display:block;margin-top:9px}
+#PODFLOW-download{border-top:1px solid #d5dfef;padding-top:12px;margin-top:12px}
+#PODFLOW-download .PODFLOW-check{margin-top:8px;align-items:flex-start}
+#PODFLOW-downloadHint{color:#244b79;font-size:13px;line-height:1.6;margin:6px 0}
+#PODFLOW-download:has(input:checked) #PODFLOW-downloadHint{color:#166151}
+#PODFLOW-runform .PODFLOW-channel[hidden],#PODFLOW-runform .PODFLOW-channel [hidden]{display:none!important}
 
 /* PODFLOW · Maxwell · per-request Codex settings */
 .PODFLOW-accelerate{margin:14px 0 8px;padding:13px 16px;background:#f2f6ff;border:1px solid #cfdcf9;border-radius:12px}
@@ -563,6 +585,30 @@ nav .PODFLOW-live:before{position:absolute;right:0;top:calc(50% - 17px)}
 .PODFLOW-series span{display:flex;align-items:center;gap:8px;padding:12px;font-size:13px}
 .PODFLOW-series input{width:16px;height:16px;accent-color:#2858e7}
 .PODFLOW-series label:has(:checked){border-color:#2858e7;background:#f1f5ff}
+/* PODFLOW · Maxwell · review samples across runs within a single product flow. */
+.PODFLOW-bulkTabs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.PODFLOW-bulkTabs label{display:flex;align-items:center;gap:12px;cursor:pointer;padding:14px;border:1px solid #d6dfed;border-radius:12px}
+.PODFLOW-bulkTabs label:has(:checked){border-color:#3560e2;background:#f3f7ff;color:#1644b5}
+.PODFLOW-bulkTabs input{accent-color:#2555db;width:16px;height:16px;flex:none}
+.PODFLOW-bulkTabs small,#PODFLOW-production small,.PODFLOW-picked small{display:block;color:#536985;font-size:13px;line-height:1.55}
+.PODFLOW-bulkTabs small{margin-top:4px}
+#PODFLOW-production #PODFLOW-proofs{margin:0;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:12px;max-height:44vh;overflow:auto;padding:2px;overscroll-behavior:contain}
+#PODFLOW-proofs article{border:1px solid #d6dfed;border-radius:12px;overflow:hidden;padding-bottom:10px;min-width:0}
+#PODFLOW-proofs article:has(:checked){border-color:#2858e7;background:#f2f6ff;box-shadow:inset 0 0 0 1px #2858e7}
+#PODFLOW-proofs label{display:block;border:0;border-radius:0}
+#PODFLOW-proofs label span{font-weight:600;line-height:1.45;padding:10px 10px 6px}
+#PODFLOW-proofs img{display:block;object-fit:contain;height:clamp(145px,20vh,220px)}
+#PODFLOW-proofs small{padding:0 10px;font-size:12px}
+#PODFLOW-proofs input[type="checkbox"]{flex:none}
+#PODFLOW-proofs [data-aim]{width:calc(100% - 20px);height:34px;padding:6px 8px;margin:8px 10px;font-size:13px}
+#PODFLOW-products{display:grid;gap:10px}
+#PODFLOW-products[hidden],#PODFLOW-expand[hidden],#PODFLOW-proofs [hidden]{display:none}
+#PODFLOW-expand .PODFLOW-field{width:120px;flex:0 0 120px}
+.PODFLOW-bulkTotal{position:sticky;bottom:0;gap:12px;background:#fff;border-top:1px solid #dfe6f2;padding:12px 0}
+.PODFLOW-bulkTotal b{color:#1d3f8e;font-size:15px}
+.PODFLOW-picked>div{display:flex;gap:8px;overflow:auto;margin:10px 0}
+.PODFLOW-picked img{width:72px;height:84px;object-fit:contain;border-radius:7px;background:#eef3fa}
+@media(max-width:560px){.PODFLOW-bulkTabs{grid-template-columns:1fr}.PODFLOW-bulkTotal{flex-wrap:wrap}}
 
 /* PODFLOW · Maxwell · parallel dispatch and live batch progress */
 .PODFLOW-dispatch,.PODFLOW-monitor{display:grid;gap:12px;padding:16px;border:1px solid #cddbee;border-radius:12px;background:#f6f9ff;color:#223d68;font-size:13px}

@@ -136,7 +136,7 @@ function design(){
     ${whole?`<details id="PODFLOW-negatives"><summary>版型保护与否定词 · 已启用</summary><p>${esc(PODFLOWDye.guard)}</p>${area('negative','本款追加否定词',c.negative||'','例如 手腕消失、袖口错位、腋下补画、衣摆被裁切',2,'maxlength="500"')}</details>`:''}
     <details id="textreview"><summary>编辑 AI 补充要求并查看本条提示词</summary>${area('notes','构图与风格补充',c.notes,'如 丝网印刷，只用两色。请勿填写订单信息。',2)}<pre id="promptView"></pre></details>
     <div id="ordermsg"></div>
-    ${PODFLOWRuns.enabled()&&whole?'<button class="PODFLOW-btn PODFLOW-primary" data-run="design">用 Codex 制作整衣满版</button>':''}
+    ${PODFLOWRuns.enabled()&&whole?'<button class="PODFLOW-btn PODFLOW-primary" data-run="design">选择渠道制作满版</button>':''}
     <div class="PODFLOW-row">${btn('saveUS','保存为商品','box') }${btn('exportUS',s.mode==='hybrid'?'导出本地套版':'导出 AI 任务','down','PODFLOW-primary')}</div>
     <p>一个设计对应一个 SPU。订单文字仅用于本次预览与导出，不写入商品或 Shopify。导出文件包含明文，请妥善保管。</p>
     </section></div>`

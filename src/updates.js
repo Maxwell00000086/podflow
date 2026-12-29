@@ -2,7 +2,7 @@
 'use strict'
 const PODFLOWUpdates=(()=>{
   const native=location.origin==='https://studio.maxwell.test'&&window.chrome?.webview
-  const version='0.13.0'
+  const version='0.15.0'
   let channel='beta',busy=false,checking=false,workspace='',target,archive=''
   const stages=['capture','backup','pull','test','build','verify']
   const names=['保存工作区','备份文件','拉取版本','运行测试','构建程序','核对数据']

@@ -1,28 +1,34 @@
 # PODFLOW
 
-**By [Maxwell](https://github.com/Maxwell00000086) · Windows x64 · v0.13.0 · [MIT](LICENSE)**
+**By [Maxwell](https://github.com/Maxwell00000086) · Windows x64 · v0.15.0 · [MIT](LICENSE)**
 
-[Automatic panel mapping](docs/自动分片映射.md) · [简体中文](README.md) · [Download source](https://github.com/Maxwell00000086/podflow/archive/refs/heads/beta/0.13.0.zip)
+[Automatic panel mapping](docs/自动分片映射.md) · [简体中文](README.md) · [Download the 0.15.0 beta](https://github.com/Maxwell00000086/podflow/archive/refs/heads/beta/0.15.0.zip)
 
-PODFLOW is a Windows desktop workbench for print-on-demand apparel. Start with a garment photo, approve a reusable blank, and use Codex to create design variants. Review the images, group them into products, and export WebP and PNG images alongside a Shopify product CSV. The current interface is in Simplified Chinese.
+PODFLOW is a Windows desktop workbench for print-on-demand apparel. Start with a garment photo, approve a reusable blank, and use Codex, ChatGPT web, or both to create design variants. Review the images, group them into products, and export WebP and PNG images alongside a Shopify product CSV. The current interface is in Simplified Chinese.
+
+Open **Agent 进度 → 批量生产** to select samples from several runs on the same approved blank within the current product or reference. Choose **按样扩款** for new variations per sample, or **已有图建款** to turn selected images into separate product drafts with shared sizes and prices at no additional generation cost. Review the first group or choose a continuous run. Upload one image format and match real image URLs before exporting the Shopify product CSV.
 
 Open **检查更新** in the desktop toolbar to choose stable or beta. Updating needs Git for Windows and the local build tools. The app backs up all desktop workspaces and production records, builds in a separate folder and switches only after the new window verifies the original workspace. The existing Git branch stays in place. See [desktop updates](docs/桌面更新.md) for migration from older versions.
 
 Choose a light, unprinted garment with two visible sleeves. Panel mapping accepts isolated tops, model photos, hoodies and zip jackets. A read-only Codex vision step locates the garment panels, foreground and hardware. Check hair, fingers, pocket edges, drawstrings and zipper openings at full size. A local renderer applies the flat print to the blank. Reusing the same blank in the same workspace reuses its geometry. To skip image generation, supply an existing print. Complex model photos can still use whole-garment editing.
 
+## Image delivery
+
+Codex returns generated files directly. Selecting web or mixed mode checks for the local Chrome connector and displays setup steps on first use. If your service agreement permits automated output retrieval, you can enable automatic downloads for the batch. Otherwise click Download on each web result. The workbench validates files, closes its own task tabs when safe, records the results and runs the selected reviews before opening the next wave. See [browser setup and recovery](docs/网页生图.md).
+
 ## Install
 
-Run these commands in PowerShell on Windows 10 or 11 x64.
+For a fresh install on Windows 10 or 11 x64, run the commands below in PowerShell. If your desktop app already has **检查更新**, choose **测试版** and click **备份并更新**.
 
 ~~~powershell
-git clone --branch beta/0.13.0 https://github.com/Maxwell00000086/podflow.git
+git clone --branch beta/0.15.0 https://github.com/Maxwell00000086/podflow.git
 Set-Location podflow
 .\Setup.cmd
 ~~~
 
 You can also extract the source ZIP and double-click **Setup.cmd**. The installer checks Node.js 22+, PowerShell 7.2+, .NET Framework 4.8 and WebView2. Review any prompts for missing components. The first desktop build downloads the WebView2 SDK from NuGet. Use a writable folder.
 
-For direct image generation, sign in to the Codex CLI with a ChatGPT account that has image generation access and available usage. In a trusted checkout, an agent with local command access that follows [AGENTS.md](AGENTS.md) can start the desktop app through `tools/first-run.ps1`. Cloning the repository alone does not start the app.
+For Codex generation, sign in to the Codex CLI with a ChatGPT account that has image generation access and available usage. In a trusted checkout, an agent with local command access that follows [AGENTS.md](AGENTS.md) can start the desktop app through `tools/first-run.ps1`. Cloning the repository alone does not start the app.
 
 To try the interface without a desktop build, open `index.html` in Edge or Chrome. You can prepare tasks, create local previews and export files. Direct agent execution requires the desktop app. Browser and desktop data are stored separately.
 

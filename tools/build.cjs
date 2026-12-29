@@ -49,7 +49,7 @@ const src=read('index.html')
   .replace(/<script src="(src\/[\w.]+)"><\/script>/g,(_,file)=>'<script>'+read(file).replaceAll('</script','<\\/script')+'</script>')
 if (src.includes('src="src/')||src.includes('href="src/')||personal&&!src.includes('data:image/jpeg;base64,')) throw Error('Check assets')
 const check=process.argv.indexOf('--check')
-const base=check<0?'dist/PODFLOW-0.13.0':path.relative('.',process.argv[check+1]||'')
+const base=check<0?'dist/PODFLOW-0.15.0':path.relative('.',process.argv[check+1]||'')
 if(check>=0&&!/^[.]local[/\\]desktop-check-[a-f0-9]{32}$/.test(base))throw Error('Unexpected check directory')
 const dest=desktop?path.join(base,'app','index.html'):personal?'podflow.html':'dist/podflow.html'
 fs.mkdirSync(path.dirname(dest),{recursive:true})

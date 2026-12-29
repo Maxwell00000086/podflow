@@ -101,10 +101,10 @@ test('实测本地编解码、批次仅识别一次、同内容复用、改图�
     assert.match(args.input,/只创作一张平面印花/)
     return {thread:'draw-'+(++draws),result:'ok'}
   },generatedFile:()=>plate}
-  async function start(id,mode,allow=true){
+  async function start(id,mode,allow=true,channel='codex'){
     const job={schema:1,id,space:'main',context:'MX-723',title:'QA',brief:'CANYON',status:'queued',agent:'',total:1,done:0,images:[],history:[]}
     fs.writeFileSync(path.join(jobs,id+'.json'),JSON.stringify(job))
-    await executeBatch(root,{op:'execute',stage:'design',provider:'codex',source:'MX-723-B001',input:data(base),quantity:1,
+    await executeBatch(root,{op:'execute',stage:'design',provider:channel,webConfirmed:channel==='web',source:'MX-723-B001',input:data(base),quantity:1,
       id,mapping:mode,mapConfirmed:allow,art:mode==='local'?data(plate):''},provider)
     return run(root,['show',id])
   }
@@ -115,6 +115,21 @@ test('实测本地编解码、批次仅识别一次、同内容复用、改图�
   assert.equal(a.cacheHit,'false');assert.equal(b.cacheHit,'true')
   assert.equal(verified(root,a.images[0]).sha,verified(root,b.images[0]).sha)
   assert.equal(verified(root,a.printId).sha,verified(root,b.printId).sha)
+  provider.web={preflight:async()=>true,execute:async args=>{
+    assert.deepEqual(args.files,[])
+    assert.match(args.input,/只创作一张平面印花/)
+    fs.copyFileSync(plate,path.join(args.cwd,'web-result.bin'))
+    return {thread:'web-mapped',result:'ok'}
+  }}
+  const webJob=await start('web','print',true,'web')
+  assert.equal(webJob.status,'done',webJob.note)
+  assert.equal(webJob.cacheHit,'true')
+  assert.equal(scans,1)
+  assert.equal(draws,1)
+  assert.equal(verified(root,webJob.images[0]).sha,verified(root,a.images[0]).sha)
+  const csv=id=>fs.readFileSync(path.join(root,'03_出图任务',id+'.csv'),'utf8')
+  assert.match(csv(webJob.printId),/ChatGPT 网页/)
+  assert.match(csv(webJob.images[0]),/本地映射/)
   const renamed=path.join(root,'renamed.png')
   fs.copyFileSync(base,renamed)
   const never=()=>false

@@ -6,6 +6,8 @@
 
 桌面版可点击 Codex 直接执行。新电脑先看 docs/新电脑安装.md，双击 Setup.cmd。桌面已启动的任务由 runner.cjs 自动上报，不要重复认领、重复出图或要求用户复制提示词。CLI 可用性请用 node tools/providers.cjs 检查。
 
+网页或混合生图请先读 docs/网页生图.md。工作台选择渠道后会自动准备和检测 Chrome 连接器，首次加载由用户确认。不要收集网站密码、浏览器数据或配对文件，不替用户确认自动下载授权。收到网页原图后先查任务记录，断线时保留原图并避免重复生图。
+
 ## Agent 执行约定
 
 - 先读 docs/Agent接入.md。具体执行任务在本仓库用 `node tools/agent.cjs start <id> --agent Codex --title "任务名" --total 3` 登记。按实际工作调整执行者和总数。桌面需求先 show，再 claim 原编号。简单咨询、只读浏览和用户要求不写入时无需登记。

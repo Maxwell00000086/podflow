@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "PODFLOW · Maxwell",
+  "description": "Connect this Chrome profile to your local PODFLOW desktop. Opens only new ChatGPT task tabs.",
+  "version": "0.14.0",
+  "permissions": ["scripting"],
+  "host_permissions": ["https://chatgpt.com/*", "http://127.0.0.1/*"],
+  "action": {"default_title": "打开 PODFLOW 连接页"},
+  "background": {"service_worker": "open.js"}
+}

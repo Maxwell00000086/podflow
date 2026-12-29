@@ -14,6 +14,12 @@ async function execute({profile,kind,input,files,onEvent,cwd}){
     const fields=Object.fromEntries(Object.keys(require('./vision.cjs').criteria).map(k=>[k,{grade:'ok',evidence:'审核界面测试'}]))
     return {thread:'review-fixture',result:JSON.stringify(Object.fromEntries(keys.map(k=>[k,{...fields,visible:'样片 '+k,fix:'无需修改'}])))}
   }
+  if(input.includes('本张样品方向')){
+    if(!profile||profile.speed!==acceleration.speed||files.length!==2||!input.includes('第 1 / ')||
+      fs.readFileSync(files[0]).equals(fs.readFileSync(files[1])))throw Error('Incorrect follow-up inputs')
+    fs.writeFileSync(path.join(sandbox,'series-pilot.txt'),'Distinct sample and blank, fast mode',{flag:'wx'})
+    throw Error('Stop after checking the first follow-up request')
+  }
   if(!profile){
     const slot=input.match(/第 ([12]) \/ 2 张/)?.[1]
     if(!slot)throw Error('Incorrect sample prompt')

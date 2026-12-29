@@ -78,7 +78,7 @@ const PODFLOWFeed=(()=>{
   function page(){
     sync()
     const heading=head('Agent 进度',native?'只显示当前商品或版型的任务。切换后可查看其他商品。':'独立桌面版可追踪 Agent 任务。',native?
-      `${picker()}<span id="PODFLOW-sync"></span><button data-podflow="refresh" class="PODFLOW-btn">${ic('refresh',16)}刷新</button><button data-podflow="new" class="PODFLOW-btn PODFLOW-primary">${ic('plus',17)}新建任务</button>`:'')
+      `${picker()}<span id="PODFLOW-sync"></span><button data-podflow="refresh" class="PODFLOW-btn">${ic('refresh',16)}刷新</button><button data-run="production" class="PODFLOW-btn PODFLOW-primary">${ic('shirt',17)}批量生产</button><button data-podflow="new" class="PODFLOW-btn">${ic('plus',17)}新建任务</button>`:'')
     if(!native)return heading+empty('请打开 PODFLOW 桌面版','浏览器不能直接读取仓库。请使用桌面快捷方式，或在仓库中运行 npm run desktop -- -Agents。')
     return heading+PODFLOWDispatch.timeline(product())+`<div id="PODFLOW-handoff">${body()}</div>`
   }

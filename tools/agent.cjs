@@ -76,7 +76,7 @@ function info(root,filters){
   }
   jobs.sort((a,b)=>String(b.updated).localeCompare(String(a.updated)))
   const managed=require('./runtime.cjs').active(root)
-  const available=managed?path.relative(root,managed.exe).split(path.sep).join('/'):['dist/PODFLOW-0.13.0/PODFLOW.exe','PODFLOW.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
+  const available=managed?path.relative(root,managed.exe).split(path.sep).join('/'):['dist/PODFLOW-0.15.0/PODFLOW.exe','PODFLOW.exe'].find(f=>fs.existsSync(path.join(root,f))&&fs.existsSync(path.join(root,path.dirname(f),'app/index.html')))
   return {project:'PODFLOW',desktop:available||null,notice:available?'已找到 PODFLOW 独立桌面版。打开「Agent 进度」查看任务和生产图片。':'PODFLOW 提供独立桌面版，当前副本需要先在 Windows 构建。',
     launch:'pwsh -NoProfile -File tools/open-studio.ps1 -Agents',guide:'docs/Agent接入.md',
     jobs,problems,images:[...new Set(jobs.flatMap(j=>j.images))]}

@@ -1,0 +1,85 @@
+<!doctype html>
+<!-- PODFLOW · Maxwell · CHECK_BUILD only. Local DOM and browser download fixture. -->
+<meta charset="utf-8"><title>PODFLOW local browser fixture</title>
+<button data-testid="profile-button">Test profile</button>
+<form onsubmit="return false">
+<input type="file" accept="image/*" multiple>
+<div contenteditable="true" id="prompt-textarea" style="min-height:45px;white-space:pre-wrap"></div>
+<button type="button" data-testid="send-button">Send</button>
+</form>
+<script>
+const picker=document.querySelector('input'),form=document.querySelector('form')
+picker.onchange=()=>{
+  for(const file of picker.files){
+    if(!/^(base|motif)\.(jpg|png|webp)$/.test(file.name)||file.size===0)throw Error('Unexpected attachment')
+    const btn=document.createElement('button')
+    btn.setAttribute('aria-label','Remove file '+file.name);form.append(btn)
+  }
+}
+let sent=0
+document.querySelector('[data-testid=send-button]').onclick=async()=>{
+  const text=document.querySelector('#prompt-textarea').innerText
+  if(!text||++sent!==1||!text.includes('PODFLOW'))throw Error('Invalid submission')
+  if(text.includes('QA_LIMIT')){
+    document.body.insertAdjacentHTML('beforeend','<div role="alert">Rate limit</div>')
+    return
+  }
+  if(text.includes('QA_TWO_INPUTS')&&picker.files.length!==2)throw Error('Two images required')
+  history.pushState({},'', '/c/'+crypto.randomUUID())
+  form.remove()
+  document.body.insertAdjacentHTML('beforeend','<div data-message-author-role="user">Test input</div><article data-turn="assistant"></article>')
+  document.querySelector('[data-message-author-role=user]').innerText=text.includes('QA_SWITCH')?'Different conversation':text
+  const reply=document.querySelector('article')
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+  canvas.width=canvas.height=320
+  ctx.fillStyle=text.includes('第 2 /')?'#124181':'#8f7e6d'
+  ctx.fillRect(0,0,320,320)
+  ctx.fillStyle='#fcfcfa';ctx.fillRect(85,36,150,244)
+  const png=await new Promise(resolve=>canvas.toBlob(resolve))
+  const url=URL.createObjectURL(png)
+  reply.innerHTML='<img src="'+url+'"><button aria-label="Download image">Download</button>'
+  if(text.includes('QA_DOUBLE'))reply.append(reply.firstChild.cloneNode())
+  const download=reply.querySelector('button')
+  if(text.includes('QA_VIEWER')){
+    const preview=document.createElement('button')
+    preview.dataset.testid='generated-image-preview'
+    preview.append(reply.querySelector('img'))
+    download.remove()
+    reply.append(preview)
+    let opened=false
+    preview.onclick=async()=>{
+      if(opened)throw Error('Viewer opened twice')
+      opened=true
+      try{
+        const act=(op)=>podflowPage(op,{prompt:text},location.origin)
+        if(act('bind')!=='image'||act('release')!=='close')throw Error('Cannot bind unique result')
+        if(await observeDownload(false)!=='waiting'||receiveDownload().bytes)throw Error('Unexpected auto transfer')
+        clearBinding()
+        if(act('bind')!=='image'||await observeDownload(true)!=='saved')throw Error('Local blob transfer failed')
+        const saved=receiveDownload().bytes
+        if(saved!==btoa(String.fromCharCode(...new Uint8Array(await png.arrayBuffer())))||receiveDownload().bytes)throw Error('Corrupt or repeated file')
+        const draft=document.createElement('textarea')
+        draft.value='keep user draft'
+        document.body.append(draft)
+        if(act('release')!=='keep')throw Error('Draft lost')
+        draft.remove()
+        clearBinding()
+      }catch(e){
+        document.body.insertAdjacentHTML('afterbegin','<div role="alert">Error during transfer test</div>')
+        throw e
+      }
+      const panel=document.createElement('div')
+      panel.setAttribute('role','dialog')
+      download.setAttribute('aria-label','下载')
+      panel.append(download);document.body.append(panel)
+    }
+  }
+  download.onclick=()=>{
+    const a=document.createElement('a')
+    a.download='fixture.png'
+    a.href=text.includes('QA_INVALID')?URL.createObjectURL(new Blob(['invalid'],{type:'image/png'})):url
+    document.body.append(a);a.click()
+  }
+  if(text.includes('QA_MANUAL'))setTimeout(()=>download.click(),2100)
+}
+</script>

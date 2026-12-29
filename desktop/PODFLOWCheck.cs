@@ -5,8 +5,8 @@ using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Web.WebView2.Core;
 static class PODFLOWCheck {
-  static async Task Wait(CoreWebView2 core,string script){
-    for(int i=0;i<55;i++){
+  static async Task Wait(CoreWebView2 core,string script,int attempts=160){
+    for(int i=0;i<attempts;i++){
       if(await core.ExecuteScriptAsync("Boolean("+script+")")=="true")return;
       await Task.Delay(130);
     }
@@ -78,6 +78,22 @@ static class PODFLOWCheck {
       await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-quantity [value=\"2\"]').click();document.querySelector('[data-run=design]').click()");
       await Wait(core,"document.querySelector('#PODFLOW-choices')?.textContent.includes('本次出 2 张')&&document.querySelector('input[name=boost]:enabled:not(:checked)')");
       await Wait(core,"document.querySelector('#PODFLOW-runform [name=mapping]')?.value==='print'&&document.querySelector('#PODFLOW-mapTip').textContent.includes('自动复用')");
+      await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-channel [value=web]').click()");
+      await Wait(core,"document.querySelector('[name=webHost]')?.value==='chrome'&&document.querySelector('#PODFLOW-firstChrome:not([hidden]) [data-run=chromePrepare]')&&!document.querySelector('[data-run=web]:enabled')&&document.querySelector('#PODFLOW-dirPath').textContent.includes('ChromeConnector')");
+      await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-firstChrome').scrollIntoView({block:'center'})");
+      await Task.Delay(250);
+      using(var file=File.Create(Path.Combine(home,"chrome-setup.png")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+      await core.ExecuteScriptAsync("document.querySelector('[name=webHost]').value='embedded';document.querySelector('[name=webHost]').dispatchEvent(new Event('change',{bubbles:true}))");
+      await Wait(core,"document.querySelector('[data-run=web]:enabled')&&document.querySelector('#PODFLOW-performance').hidden&&document.querySelector('[name=strategy]').value==='pool'&&!document.querySelector('[name=autoDownload]').checked");
+      await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-channel [value=mixed]').click();document.querySelector('#PODFLOW-webOptions').scrollIntoView({block:'center'})");
+      await Wait(core,"document.querySelector('[data-run=mixed]:enabled')&&document.querySelector('[name=strategy] option[value=sessions]').disabled");
+      await Task.Delay(250);
+      using(var file=File.Create(Path.Combine(home,"web-options.png")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+      await core.ExecuteScriptAsync("document.querySelector('[data-run=mixed]').click()");
+      await Wait(core,"document.querySelector('#PODFLOW-cost[open]')?.innerText.includes('网页 1 张，Codex 1 张')&&document.querySelector('.PODFLOW-briefs select option:last-child')?.textContent.includes('ChatGPT 网页')");
+      await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-cost button').click()");
+      await Wait(core,"!document.querySelector('#PODFLOW-cost')");
+      await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-channel [value=codex]').click()");
       await core.ExecuteScriptAsync("var mapChoice=document.querySelector('#PODFLOW-runform [name=mapping]');mapChoice.value='local';mapChoice.onchange()");
       await Wait(core,"!document.querySelector('[name=flat]').parentElement.hidden&&document.querySelector('#PODFLOW-runQuantity').hidden&&document.querySelector('#PODFLOW-performance').hidden");
       await core.ExecuteScriptAsync("mapChoice.value='';mapChoice.onchange();document.querySelector('#PODFLOW-hundred').click();document.querySelector('#PODFLOW-dispatch').scrollIntoView({block:'center'})");
@@ -154,6 +170,37 @@ static class PODFLOWCheck {
       await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-cost .PODFLOW-primary').click()");
       await Wait(core,"document.querySelector('.PODFLOW-monitor')?.innerText.includes('已结束')&&document.querySelector('[data-run=series]')?.textContent.includes('2 张')");
       result+=" · 25x4 prompt preview -> cancel -> pause/resume -> parallel fixtures -> independent review + synchronized zoom -> split -> sample -> review -> remainder · OK";
+      await core.ExecuteScriptAsync("document.querySelector('nav button[data-go=\"3\"]').click()");
+      await Wait(core,"document.querySelector('#PODFLOW-quantity [value=\"2\"]')");
+      await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-quantity [value=\"2\"]').click();document.querySelector('[data-run=design]').click()");
+      await Wait(core,"document.querySelector('#PODFLOW-channel [value=mixed]')");
+      await core.ExecuteScriptAsync("var mapWeb=document.querySelector('#PODFLOW-runform [name=mapping]');mapWeb.value='';mapWeb.onchange();document.querySelector('[name=webHost]').value='embedded';document.querySelector('#PODFLOW-channel [value=mixed]').click();document.querySelector('[name=autoDownload]').click();document.querySelector('[data-run=mixed]').click()");
+      await Wait(core,"document.querySelector('#PODFLOW-cost[open]')?.innerText.includes('整批自动下载')");
+      await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-cost .PODFLOW-primary').click()");
+      await Wait(core,"document.querySelector('.PODFLOW-monitor')?.innerText.includes('累计已收网页 1 张 / Codex 1 张')&&document.querySelector('.PODFLOW-monitor').innerText.includes('建议通过 2')",850);
+      result+=" · desktop mixed -> one WebView2 download + one CLI fixture -> review both · OK";
+      await core.ExecuteScriptAsync("document.querySelector('[data-run=production]').click()");
+      await Wait(core,"document.querySelectorAll('#PODFLOW-proofs article').length>=2");
+      await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-pickAll').click()");
+      await Wait(core,"document.querySelector('#PODFLOW-summary').innerText.includes('新增')&&!document.querySelector('#PODFLOW-produce').disabled");
+      await Task.Delay(250);
+      using(var file=File.Create(Path.Combine(home,"production-setup.png")))await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+      await core.ExecuteScriptAsync("var qaSamples=document.querySelectorAll('#PODFLOW-proofs input:checked').length;document.querySelector('#PODFLOW-produce').click()");
+      await Wait(core,"document.querySelectorAll('.PODFLOW-picked img').length===qaSamples&&document.querySelector('#PODFLOW-runQuantity').hidden&&document.querySelector('[data-run=codex]:enabled')");
+      await core.ExecuteScriptAsync("document.querySelector('[data-run=codex]').click()");
+      await Wait(core,"document.querySelector('#PODFLOW-cost[open] .PODFLOW-briefs pre')?.textContent.includes('本张样品方向')&&document.querySelectorAll('.PODFLOW-briefs select option').length===qaSamples*4");
+      await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-cost button').click()");
+      await Wait(core,"!document.querySelector('#PODFLOW-cost')");
+      await core.ExecuteScriptAsync("var trial15=document.querySelector('#PODFLOW-runform [name=trial]');trial15.value='one';trial15.onchange();document.querySelector('input[name=boost]').click();document.querySelector('dialog [data-run=codex]').click()");
+      await Wait(core,"document.querySelector('#PODFLOW-cost[open]')?.innerText.includes('确认先出 1 张')&&document.querySelector('#PODFLOW-cost').innerText.includes('加速档')");
+      await core.ExecuteScriptAsync("document.querySelector('#PODFLOW-cost .PODFLOW-primary').click()");
+      await Wait(core,"document.querySelector('.PODFLOW-monitor')?.innerText.includes('按样扩款')&&document.querySelector('.PODFLOW-monitor').innerText.includes('已中断')&&document.querySelector('[data-run=continue]')");
+      if(!File.Exists(Path.Combine(home,"sandbox","series-pilot.txt")))throw new Exception("Sample and blank were not received together.");
+      await core.ExecuteScriptAsync("document.querySelector('[data-run=production]').click();document.querySelector('#PODFLOW-production [value=products]').click();var form15=document.querySelector('#PODFLOW-production');form15.elements.colors.value='NV=Navy';form15.elements.sizes.value='S,M,L';form15.elements.price.value='35.50';document.querySelector('#PODFLOW-pickAll').click()");
+      await Wait(core,"document.querySelector('#PODFLOW-summary')?.innerText.includes('个 SKU')&&document.querySelectorAll('#PODFLOW-proofs input:checked').length>0&&!document.querySelector('#PODFLOW-produce').disabled");
+      await core.ExecuteScriptAsync("var qaDrafts=document.querySelectorAll('#PODFLOW-proofs input:checked').length;document.querySelector('#PODFLOW-produce').click()");
+      await Wait(core,"document.querySelectorAll('[data-select]:checked').length===qaDrafts&&document.querySelector('[data-action=dual]:enabled')&&selected().every(p=>POD.variants(p).length===3&&!p.rights&&!p.media[0].url)");
+      result+=" · production preview across runs -> fast pilot with sample + blank -> stop -> staged drafts -> selected SKUs for export · OK";
     }
     File.WriteAllText(Path.Combine(home,"verify.txt"),result);
   }

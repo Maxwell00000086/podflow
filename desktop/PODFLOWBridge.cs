@@ -13,6 +13,9 @@ using Microsoft.Web.WebView2.Core;
 
 sealed partial class PODFLOWBridge {
   public sealed class Request {
+    public Seed[] seeds {get;set;}
+    public string webHost {get;set;}
+    public bool webConfirmed {get;set;} public bool autoDownload {get;set;} public bool downloadAuthorized {get;set;}
     public string mapping {get;set;} public bool mapConfirmed {get;set;}
     public int quantity {get;set;}
     public bool vision {get;set;} public bool visionConfirmed {get;set;}
@@ -42,7 +45,13 @@ sealed partial class PODFLOWBridge {
     public string[] extra {get;set;}
   }
   public sealed class Session { public string id {get;set;} public string items {get;set;} }
+  public sealed class Seed {
+    public string id {get;set;} public string sha {get;set;} public int offset {get;set;} public string aim {get;set;}
+  }
   public sealed class Batch {
+    public Seed[] seeds {get;set;}
+    public string webHost {get;set;}
+    public string channel {get;set;} public int webCount {get;set;}
     public string mapping {get;set;}
     public Session[] threads {get;set;}
     public bool vision {get;set;}
@@ -154,6 +163,23 @@ sealed partial class PODFLOWBridge {
       var req=wire.Deserialize<Request>(raw);
       if(req.op=="checkUpdate"||req.op=="applyUpdate"){Update(req);return;}
       if(applying)return;
+      if(req.op=="chromeCheck"||req.op=="chromeLoginCheck"){
+#if CHECK_BUILD
+        core.PostWebMessageAsJson(json.Serialize(new{type="chromeStatus",connected=false,dir="PODFLOW / ChromeConnector"}));
+#else
+        if(!starting)RunStep(req);
+        else core.PostWebMessageAsJson(json.Serialize(new{type="chromeStatus",connected=false,message="请等待当前批次结束后再检查连接。"}));
+#endif
+        return;
+      }
+      if(req.op=="chromePrepare"){if(!starting)RunStep(req);return;}
+      if(req.op=="webLogin"){
+        if(starting){core.PostWebMessageAsJson(json.Serialize(new{type="runIssue",message="请等本次任务结束后再管理网页登录。"}));return;}
+        var path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"PODFLOW.Web.exe");
+        if(!File.Exists(path))throw new FileNotFoundException();
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path,"--login"){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(path)});
+        return;
+      }
       if(req.op=="updateBackups"){
         var backups=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"maxwell","PODFLOW","Backups");
         Directory.CreateDirectory(backups);
@@ -206,7 +232,7 @@ sealed partial class PODFLOWBridge {
       var target=Local(dir+"queue.json");
       if(!File.Exists(target))continue;
       try{
-        var q=json.Deserialize<Batch>(Read(target,96*1024));
+        var q=json.Deserialize<Batch>(Read(target,512*1024));
         if(q.id!=id||!Regex.IsMatch(q.round??"", @"^[a-f0-9-]{36}\z")||q.total<1||q.total>300)continue;
         if(q.state=="running"){
           try{

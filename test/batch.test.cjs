@@ -153,6 +153,119 @@ test('未确认、权限变更或档位失效均不执行，确认后整批携�
     assert.equal(record.speed,'fast')
   }
 })
+function productionFixture(t){
+  const f=setup(t),{root,req,provider}=f
+  const jobs=path.join(root,'.podflow','jobs'),load=id=>path.join(jobs,id+'.json')
+  const template=JSON.parse(fs.readFileSync(load('check')))
+  const base=Buffer.from(req.input.split(',')[1],'base64')
+  const sha=b=>crypto.createHash('sha256').update(b).digest('hex')
+  const gallery=path.join(root,'04_成图','Agent')
+  fs.mkdirSync(gallery,{recursive:true})
+  function put(j){
+    fs.writeFileSync(load(j.id),JSON.stringify(j))
+    fs.writeFileSync(path.join(root,'.podflow','flows','main',template.spu,j.id+'.job'),'')
+  }
+  const entries=['north','south'].map((id,i)=>{
+    const job={...template,id,status:'done',stage:'design',batch:id,variant:'1/1',source:req.source,sourceHash:sha(base),
+      provider:'codex',vision:'ok',images:['PODFLOW-AI-'+id],prompt:'Original '+id}
+    const file=Buffer.concat([base,Buffer.from('proof-'+id)])
+    const art=i?file:Buffer.concat([base,Buffer.from('print-'+id)])
+    fs.writeFileSync(path.join(gallery,job.images[0]+'.png'),file)
+    if(!i){
+      job.printId='PODFLOW-PRINT-'+id
+      job.printHash=sha(art)
+      fs.writeFileSync(path.join(gallery,job.printId+'.png'),art)
+    }
+    put(job)
+    return {job,file,sha:sha(file),art,seed:{id,aim:'Coast '+id,offset:0,sha:sha(art)}}
+  })
+  provider.refreshList(root)
+  const queue=()=>JSON.parse(fs.readFileSync(path.join(root,'.podflow','runs','check','queue.json')))
+  const calls=[],execute=provider.execute
+  provider.execute=async a=>{
+    const i=calls.length%2
+    calls.push(a.input)
+    assert.equal(a.files.length,2)
+    assert.deepEqual(fs.readFileSync(a.files[1]),entries[i].art)
+    assert.ok(a.input.includes(entries[i].seed.aim))
+    return execute(a)
+  }
+  return {...f,req:{...req,seeds:entries.map(e=>e.seed)},entries,queue,calls,template,put}
+}
+test('跨批同名样品按画面要求区分，不能仅依靠编号通过预检',()=>{
+  for(const number of [1,2,10,100,300]){
+    const seeds=Array.from({length:number},(_,i)=>({id:'seed'+i,sha:i.toString(16).padStart(64,'0'),offset:0,aim:'Gameday'}))
+    const list=batch.preflight(batch.productionPlans('球场',300,seeds))
+    assert.equal(list.length,300)
+    assert.match(list[0].prompt,/主景特写/)
+    assert.match(list[1].prompt,/斜向长景/)
+    assert.throws(()=>batch.preflight([list[0],{...list[1],prompt:list[0].prompt},...list.slice(2)]),/重复/)
+    const next=batch.productionPlans('球场',number,seeds.map(s=>({...s,offset:300/number})))
+    const direction=p=>p.prompt.replace(/这是第 \d+ \/ \d+ 张。/g,'')
+    const seen=new Set(list.map(direction))
+    assert.ok(next.every(x=>!seen.has(direction(x))))
+  }
+})
+test('跨批扩款只发送对应样品，首组与续跑保留来源和构图，禁止重复使用排期',async t=>{
+  const {req,root,provider,queue,calls,put,template}=productionFixture(t)
+  await executeBatch(root,{...req,pilot:2},provider)
+  assert.equal(calls.length,2)
+  assert.equal(queue().state,'review')
+  assert.equal(batch.nextOffset('north',[{queue:queue()}]),2)
+  const resume={...req,op:'continueBatch',remaining:2,round:queue().round,resumeConfirmed:true,reviewConfirmed:true}
+  await assert.rejects(executeBatch(root,{...resume,seeds:req.seeds.slice().reverse()},provider),/替换样品/)
+  await executeBatch(root,resume,provider)
+  assert.equal(queue().state,'finished')
+  assert.equal(calls.length,4)
+  for(const [i,plan] of batch.productionPlans(template.brief,4,req.seeds).entries()){
+    const j=run(root,['show',i?'check'+plan.suffix:'check'])
+    assert.equal(j.parent,req.seeds[i%2].id)
+    assert.equal(j.artHash,req.seeds[i%2].sha)
+    assert.equal(j.prompt,calls[i])
+    const csv=fs.readFileSync(path.join(root,'03_出图任务',j.images[0]+'.csv'),'utf8')
+    assert.ok(csv.includes(j.parent)&&csv.includes(j.prompt))
+  }
+  put({...template,id:'follow'})
+  await assert.rejects(executeBatch(root,{...req,id:'follow'},provider),/更新的生产计划/)
+  assert.equal(calls.length,4)
+})
+test('跨批扩款在制图前拒绝错误工作区、已退回、重复、替换参考图或不对应的白模',async t=>{
+  const {req,root,provider,entries,calls,put}=productionFixture(t)
+  const j=entries[0].job
+  for(const diff of [{space:'other'},{spu:'other'},{context:'other'},{warning:'check'},{sourceHash:'0'.repeat(64)},{vision:'pending'},{vision:'reject'},{vision:'error'},{duplicate:'existing'}]){
+    put({...j,...diff})
+    await assert.rejects(executeBatch(root,req,provider),/样品/)
+  }
+  put(j)
+  await assert.rejects(executeBatch(root,{...req,seeds:[req.seeds[0],req.seeds[0]]},provider),/样品/)
+  await assert.rejects(executeBatch(root,{...req,quantity:3},provider),/样品/)
+  await assert.rejects(executeBatch(root,{...req,art:req.input},provider),/样品/)
+  fs.appendFileSync(path.join(root,'04_成图','Agent',j.printId+'.png'),'tampered')
+  await assert.rejects(executeBatch(root,req,provider),/图片已变更/)
+  assert.equal(calls.length,0)
+})
+test('跨批次现图建款不调用制图，整组校验后再落库，保留来源和独立 SKU',t=>{
+  const {entries,calls}=productionFixture(t)
+  const b={id:'B001',ok:true},r={id:'PODFLOW-001',blanks:[b]}
+  const db={space:'main',products:[],refs:[r]}
+  const p=pod.newProduct(db,r,'Ocean','',null)
+  db.products.push(p)
+  const config={prefix:'Gameday',colors:'NV=Navy',sizes:'S,M,L',price:'39.90'}
+  const make=(list=entries,options=config)=>pod.productionDrafts(db,r,b,list,p,options)
+  const {drafts,skuCount}=make()
+  assert.equal(skuCount,6)
+  assert.equal(new Set(drafts.flatMap(p=>pod.variants(p).map(v=>v.sku))).size,6)
+  assert.deepEqual(drafts.map(p=>p.title),['Gameday · 001','Gameday · 002'])
+  assert.ok(drafts.every((d,i)=>!d.rights&&!d.media[0].url&&d.media[0].job===entries[i].job.id&&d.price==='39.90'))
+  assert.equal(make(entries,{}).unfinished,2)
+  assert.throws(()=>make([entries[0],{...entries[1],file:null}]))
+  assert.throws(()=>make(entries,{...config,sizes:'S,S'}))
+  assert.throws(()=>make(entries,{...config,colors:'NV,BL'}))
+  assert.equal(db.products.length,1)
+  db.products.push(...drafts)
+  assert.throws(()=>make())
+  assert.equal(calls.length,0)
+})
 test('40 张审核图分成 40 个新 SPU，保留原商品且不带出链接、授权及价格',()=>{
   const b={id:'B001',ok:true},r={id:'PODFLOW-001',blanks:[b]}
   const db={space:'main',refs:[r],products:[]}
@@ -492,6 +605,134 @@ function withVision(f,inspect){
   }
   return f
 }
+// PODFLOW · Maxwell · run the original queue, gallery and reviewer with an isolated browser adapter.
+function webSeries(t,channel='mixed',total=6,workers=2){
+  const f=simulation(t,{total,workers,width:0})
+  const {provider,req}=f,draw=provider.execute
+  Object.assign(req,{provider:channel,webConfirmed:true,sessionConfirmed:false})
+  f.calls=[]
+  f.probes=0
+  provider.web={preflight:async()=>{f.probes++},execute:async args=>{
+    assert.equal(args.provider,'web')
+    f.calls.push(args.variant)
+    args.onEvent({thread:'web-qa'})
+    args.onEvent({started:true})
+    if(!args.autoDownload)args.onEvent({waiting:true})
+    const reply=await draw(args)
+    fs.copyFileSync(provider.generatedFile(reply.thread),path.join(args.cwd,'web-result.bin'))
+    return {...reply,thread:'web-'+reply.thread}
+  }}
+  return f
+}
+test('混合分配跟随原序号，跨渠道审核、任务和 CSV 同步，乱序不串图',async t=>{
+  const reviews=[]
+  const f=withVision(webSeries(t),(args,rows)=>reviews.push(Object.keys(rows)))
+  const {req,provider,root,queue,list,log,calls,stats}=f
+  await executeBatch(root,req,provider)
+  assert.equal(queue().state,'finished')
+  assert.equal(queue().channel,'mixed')
+  assert.equal(queue().webCount,3)
+  assert.deepEqual(log,[1,2,3,4,5,6])
+  assert.deepEqual(calls,['2/6','4/6','6/6'])
+  assert.equal(f.probes,1)
+  assert.equal(stats.peak,2)
+  assert.deepEqual(reviews,[['v001','v002'],['v003','v004'],['v005','v006']])
+  for(const {id} of list()){
+    const j=run(root,['show',id]),even=parseInt(j.variant)%2===0
+    assert.equal(j.provider,even?'web':'codex')
+    assert.equal(j.vision,'ok')
+    assert.notEqual(j.drawThread,j.reviewThread)
+    assert.equal(j.drawThread.startsWith('web-'),even)
+    const csv=fs.readFileSync(path.join(root,'03_出图任务',j.images[0]+'.csv'),'utf8')
+    assert.ok(csv.includes(j.prompt)&&csv.includes(j.report)&&csv.includes(even?'ChatGPT 网页':'Codex CLI'))
+  }
+})
+test('纯网页整衣不依赖 Codex，审核关闭时不启动 Codex 会话',async t=>{
+  const f=webSeries(t,'web',4,2)
+  f.provider.probeOne=()=>assert.fail('Unexpected CLI probe')
+  f.provider.execute=()=>assert.fail('Unexpected CLI')
+  await executeBatch(f.root,f.req,f.provider)
+  assert.equal(f.queue().state,'finished')
+  assert.equal(f.calls.length,4)
+  assert.ok(f.list().every(j=>j.agent==='ChatGPT 网页'&&j.images.length===1))
+  assert.ok(run(f.root,['show',f.req.id]).history.some(e=>e.note.includes('点击图片的下载')))
+})
+test('未确认网页权限、后台加速、自动下载、分组、越限和错误阶段均不得派发',async t=>{
+  const {root,req,provider,log}=webSeries(t,'web',8,4)
+  for(const changes of [{webConfirmed:false},{autoDownload:true},{downloadAuthorized:false,autoDownload:true},
+    {width:2},{workers:5},{model:'unrequested'},{stage:'plan'},{mapping:'local'},{provider:'mixed',quantity:1}]){
+    await assert.rejects(executeBatch(root,{...req,...changes},provider))
+  }
+  assert.equal(log.length,0)
+  assert.equal(run(root,['show',req.id]).status,'queued')
+})
+test('网页未登录时混合批次不占用任何制图渠道',async t=>{
+  const {root,req,provider,log,queue}=webSeries(t)
+  provider.web.preflight=async()=>{throw Error('请登录网页')}
+  await assert.rejects(executeBatch(root,req,provider),/登录网页/)
+  assert.equal(log.length,0)
+  assert.throws(queue)
+  assert.equal(run(root,['show',req.id]).status,'queued')
+})
+test('混合首张走 Codex，继续时不能偷换渠道，原始偶数仍走网页',async t=>{
+  const f=webSeries(t)
+  const {root,req,provider,log,queue,resume,calls}=f
+  await executeBatch(root,{...req,pilot:1},provider)
+  assert.equal(f.probes,0)
+  assert.equal(queue().review,true)
+  await assert.rejects(executeBatch(root,{...resume(),reviewConfirmed:true,provider:'codex'},provider),/沿用原生图渠道/)
+  await executeBatch(root,{...resume(),reviewConfirmed:true},provider)
+  assert.deepEqual(calls,['2/6','4/6','6/6'])
+  assert.deepEqual(log,[1,2,3,4,5,6])
+})
+test('网页失败不向 Codex 回退，暂停补位，续跑只发新序号',async t=>{
+  const f=webSeries(t)
+  f.before=async i=>{if(i===2)throw Error('网页限额')}
+  await executeBatch(f.root,f.req,f.provider)
+  assert.equal(f.queue().state,'failed')
+  assert.deepEqual(f.log,[1,2])
+  assert.ok(f.list().find(j=>j.variant==='1/6').images.length)
+  await executeBatch(f.root,f.resume(),f.provider)
+  assert.deepEqual(f.log,[1,2,3,4,5,6])
+  assert.deepEqual(f.calls,['2/6','4/6','6/6'])
+})
+test('跨渠道重复下载触发原去重保护',async t=>{
+  const f=webSeries(t)
+  f.duplicate=1
+  await executeBatch(f.root,f.req,f.provider)
+  assert.equal(f.queue().state,'failed')
+  assert.deepEqual(f.log,[1,2])
+  assert.equal(f.list().filter(j=>j.duplicate).length,1)
+})
+test('网页中断补登记使用原候选，不再打开浏览器',async t=>{
+  const {root,req,provider,calls}=webSeries(t,'web',2,1)
+  const refresh=provider.refreshList
+  provider.refreshList=()=>{throw Error('登记被阻断')}
+  await executeBatch(root,req,provider)
+  assert.equal(run(root,['show',req.id]).status,'blocked')
+  provider.refreshList=refresh
+  assert.equal((await executeBatch(root,{op:'recover',id:req.id},provider)).status,'done')
+  assert.equal(calls.length,1)
+})
+test('单张网页底图只送原件，拒绝附件回传和异常格式',async t=>{
+  const {root,req,provider}=setup(t)
+  const web=require('../tools/web-draw.cjs')
+  const file=path.join(root,'answer.bin')
+  fs.writeFileSync(file,Buffer.alloc(150))
+  assert.throws(()=>web.verify(file,[]),/PNG/)
+  provider.web={preflight:async()=>true,execute:async args=>{
+    assert.equal(args.files.length,1)
+    assert.equal(args.kind,'blank')
+    assert.ok(args.autoDownload)
+    fs.writeFileSync(file,Buffer.concat([fs.readFileSync(args.files[0]),Buffer.alloc(50)]))
+    assert.throws(()=>web.verify(file,[file]),/附件相同/)
+    fs.copyFileSync(file,path.join(args.cwd,'web-result.bin'))
+    return {thread:'web-qa',result:'ok'}
+  }}
+  const j=await executeBatch(root,{...req,source:'PODFLOW-001',stage:'blank',quantity:1,provider:'web',webConfirmed:true,autoDownload:true,downloadAuthorized:true},provider)
+  assert.equal(j.status,'done',j.note)
+  assert.equal(run(root,['show',req.id]).provider,'web')
+})
 test('独立视觉审核绑定白模和实际候选，乱序返回按序号核对，疑似粘连暂停后续派发',async t=>{
   let count=0
   const f=withVision(simulation(t,{total:8,workers:4,width:4}),(args,rows)=>{

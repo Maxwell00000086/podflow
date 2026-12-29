@@ -4,6 +4,79 @@ const PODFLOWRuns=(()=>{
   const native=location.origin==='https://studio.maxwell.test'&&window.chrome?.webview
   const send=(op,props={})=>native?.postMessage({op,...props})
   const labels={plan:'文字方案',blank:'版型底图',design:'主题商品图'}
+  const {channels,lane,webCeiling}=PODFLOWBatch
+  // PODFLOW · Maxwell · folder availability is not proof that Chrome is connected.
+  let linkState=null,linkBusy=false,tryUntil=0,linkWatch
+  function testChrome(login=false){
+    if(linkBusy||!$('#PODFLOW-connectChrome'))return
+    linkBusy=true
+    linkState={checking:true,login,dir:linkState?.dir}
+    // Give a background Chrome tab time to respond. New users can start setup immediately.
+    const checking=linkState
+    if(!login)setTimeout(()=>{
+      if(linkState===checking&&$('#PODFLOW-connectChrome')){
+        checking.slow=true
+        showChrome()
+      }
+    },2500)
+    clearTimeout(linkWatch)
+    linkWatch=setTimeout(()=>{
+      linkBusy=false
+      linkState={message:'检查已超时。请保留 Chrome 连接页再检测。',dir:linkState?.dir}
+      choices()
+    },login?97000:72000)
+    send(login?'chromeLoginCheck':'chromeCheck')
+    choices()
+  }
+  function showChrome(){
+    if(!linkState)return
+    const s=linkState,live=s.connected
+    const status=$('#PODFLOW-connectionStatus')
+    status.dataset.live=!!live
+    status.textContent=s.checking?(s.login?'正在检查 ChatGPT 新聊天…':s.slow?'正在等候扩展 · 已安装可切到连接页':'正在准备并检测 Chrome 扩展…'):
+      s.signedIn?'已连接 · ChatGPT 新聊天可用':live?'扩展已连接 · 提交前会自动检查登录':s.message||'还未连接 · 请安装或打开扩展'
+    $('#PODFLOW-firstChrome').hidden=!!live||!!s.checking&&!s.slow
+    $('#PODFLOW-dirPath').textContent=s.dir||'点击「打开安装向导」查看本机目录'
+    $('#PODFLOW-connectChrome [data-run=chromeCopy]').disabled=!s.dir
+    $('#PODFLOW-connectChrome [data-run=chromeCheck]').disabled=linkBusy
+    $('#PODFLOW-connectChrome [data-run=chromeLoginCheck]').hidden=!live
+  }
+  const channel=el=>el.stage.value==='plan'||el.stage.value==='design'&&el.mapping.value==='local'?'codex':el.channel.value
+  function channelPicker(){
+    const fixed=chose.resume?.q.channel||'codex'
+    return `<fieldset class="PODFLOW-count PODFLOW-channel" id="PODFLOW-channel" hidden>
+      <legend>生图渠道</legend><div>${Object.entries(channels).map(([key,name])=>`<label>
+        <input type="radio" name="channel" value="${key}" ${key===fixed?'checked':''} ${chose.resume?'disabled':''}>
+        <span>${name}${key==='mixed'?' · 各半':''}</span></label>`).join('')}</div>
+      <section id="PODFLOW-webOptions" hidden>
+        ${select('webHost','浏览器',[['chrome','Chrome · 使用现有登录'],['embedded','独立窗口 · WebView2']],chose.resume?.q.webHost||'chrome')}
+        <div id="PODFLOW-connectChrome">
+          <div class="PODFLOW-between"><b id="PODFLOW-connectionStatus" role="status">Chrome 连接器</b>${click('chromeCheck','重新检测')}</div>
+          <div id="PODFLOW-firstChrome" hidden>
+            <p>网页版需要 PODFLOW 扩展来使用当前的 ChatGPT 登录、开启任务页并回传图片。只用 Codex 可以跳过安装。</p>
+            <ol><li>点下方按钮，打开 Chrome 扩展管理页和本机目录。</li>
+              <li>在 chrome://extensions 开启「开发者模式」，点「加载已解压的扩展程序」，选择下方目录。</li>
+              <li>保留「PODFLOW · Chrome 连接」页。已安装时，点浏览器扩展菜单中的 PODFLOW 即可重新打开。</li></ol>
+            <code id="PODFLOW-dirPath"></code>
+            <div class="PODFLOW-row">${click('chromePrepare','打开安装向导',true)}${click('chromeCopy','复制目录')}</div>
+            <small>只需首次加载。更新后如版本不符，在扩展管理页重新加载 PODFLOW。请勿分享本机配对文件。</small>
+          </div>
+          <div>${click('chromeLoginCheck','检查 ChatGPT 登录',false,'hidden')}</div>
+        </div>
+        <div id="PODFLOW-connectEmbedded" hidden>
+          <div class="PODFLOW-between"><b>ChatGPT 专用浏览器</b>${click('webLogin','登录网页 ↗')}</div>
+          <small>在独立窗口登录 chatgpt.com，完成后关闭登录窗口。Google 登录请选择上方的 Chrome。</small>
+        </div>
+        <p id="PODFLOW-webHint"></p>
+        <div id="PODFLOW-download">
+          <b>图片回传</b>
+          <label class="PODFLOW-check"><input type="checkbox" name="autoDownload">整批自动下载 · 我已获得服务方允许自动提取输出的授权</label>
+          <p id="PODFLOW-downloadHint" role="status"></p>
+          <small>个人版 ChatGPT 使用条款限制自动提取输出。没有另行授权时，用 Codex 可全程自动保存。</small>
+        </div>
+      </section>
+    </fieldset>`
+  }
   const click=(k,t,primary=false,attr='')=>`<button type="button" data-run="${k}" class="PODFLOW-btn ${primary?'PODFLOW-primary':''}" ${attr}>${t}</button>`
   let env,active,images=[],inFlight=false,lastError='',chose,options
   const enabled=()=>!!native
@@ -33,7 +106,7 @@ const PODFLOWRuns=(()=>{
   function planned(brief,n,d,pilot){
     const s=chose.resume
     const used=new Set(s?.all.map(v=>parseInt(v.variant))||[])
-    const all=PODFLOWBatch.preflight(PODFLOWBatch.plans(brief,s?.q.total||n)).filter(x=>!used.has(x.index))
+    const all=PODFLOWBatch.preflight(PODFLOWBatch.productionPlans(brief,s?.q.total||n,chose.seeds)).filter(x=>!used.has(x.index))
     if(all.length!==n)throw Error('剩余任务已变化，请刷新进度。')
     const list=pilot?all.slice(0,pilot):all
     const rest=all.slice(list.length)
@@ -72,22 +145,26 @@ const PODFLOWRuns=(()=>{
     const {all,list,chunk}=preview
     const select=el.querySelector('select'),pre=el.querySelector('pre')
     select.innerHTML=opts([...chunk.map((g,i)=>['g'+i,'主会话 '+(i+1)+' · 第 '+g.map(x=>x.index).join('、')+' 张'+(list.includes(g[0])?'':'（审图后预排）')]),
-      ...all.map((p,i)=>[String(i),'第 '+p.index+' 张 · '+p.name+(i>=list.length?'（审图后）':'')])],'0')
+      ...all.map((p,i)=>[String(i),'第 '+p.index+' 张 · '+(preview.channel!=='codex'?channels[lane(preview.channel,p.index)]+' · ':'')+p.name+(i>=list.length?'（审图后）':'')])],'0')
     select.onchange=()=>{
       const key=select.value
       if(key[0]==='g'){
         const indices=chunk[Number(key.slice(1))].map(p=>p.index)
         pre.textContent=PODFLOWBatch.parentPrompt('PODFLOW · '+(chose.id||'批次编号待分配')+' · '+indices.join('/'),indices)
-      }else pre.textContent=PODFLOWBatch.promptFor({stage:'design',mapping:preview.mapping,brief:all[Number(key)].prompt},!!chose.art)
+      }else pre.textContent=PODFLOWBatch.promptFor({stage:'design',mapping:preview.mapping,brief:all[Number(key)].prompt},!!(chose.art||chose.seeds))
       pre.scrollTop=0
     }
     select.onchange()
   }
   function settings(form,n){
     const el=form.elements,mode=n<2?'serial':el.strategy.value
-    return PODFLOWBatch.distribution(n,mode,Number(el.perSession.value),Number(el.parallel.value),env?.capacity)
+    const route=channel(el),browser=route!=='codex'
+    const cap=browser?Math.min(env?.capacity||1,webCeiling):env?.capacity
+    const d=PODFLOWBatch.distribution(n,mode,Number(el.perSession.value),Number(el.parallel.value),cap)
+    return {...d,channel:route,webHost:el.webHost.value,autoDownload:browser&&el.autoDownload.checked}
   }
   function explain(d,n,pilot=0){
+    if(d.channel!=='codex')return '每轮最多 '+d.workers+' 张 · 本轮全部收齐后'+(d.workers<n?'再开下一轮':'结束')+'，异常时暂停'
     if(d.width&&pilot&&pilot<d.width){
       const rest=n-pilot
       const more=rest===1?'另发 1 张':Math.ceil(rest/d.width)+' 个主会话，每组最多 '+d.width+' 张'
@@ -104,7 +181,11 @@ const PODFLOWRuns=(()=>{
     box.hidden=step!=='design'
     if(box.hidden)return
     const resume=chose.resume
-    $('#PODFLOW-hundred').hidden=!!resume||el.mapping.value==='local'
+    const browser=channel(el)!=='codex'
+    el.strategy.querySelector('option[value=sessions]').disabled=browser
+    if(browser&&el.strategy.value==='sessions')el.strategy.value='pool'
+    el.strategy.querySelector('option[value=pool]').textContent=browser?'并行开页':'多 Agent 并行'
+    $('#PODFLOW-hundred').hidden=!!resume||!!chose.seeds||el.mapping.value==='local'||browser
     const many=n>1
     el.strategy.disabled=!many
     const grouped=many&&el.strategy.value==='sessions'
@@ -117,7 +198,7 @@ const PODFLOWRuns=(()=>{
     const pilot=trialSize(form,n,d)
     $('#PODFLOW-overview').textContent=explain(settings(form,n||1),n||1,pilot)
     $('#PODFLOW-pilotHint').textContent=pilot?'先提交 '+pilot+' 张，其余 '+(n-pilot)+' 张等你审图后再派发。':many?'确认后按所选并发数持续派发。':''
-    $('#PODFLOW-limits').textContent=(grouped?'主会话在本地 Codex 留下记录，另计调度额度。':'')+
+    $('#PODFLOW-limits').textContent=browser?'两种渠道共用并发上限。每轮最多 '+d.max+' 张，受本机资源和账号额度限制。':(grouped?'主会话在本地 Codex 留下记录，另计调度额度。':'')+
       (many?'本机估算可同时处理 '+(env?.capacity||1)+' 张。账号限额以服务返回为准。':'选择多张后可开启并行。')
   }
   function dashboard(s){
@@ -132,9 +213,10 @@ const PODFLOWRuns=(()=>{
     const checked=audited.filter(j=>j.vision==='ok').length
     return `<div class="PODFLOW-monitor">
       <div class="PODFLOW-between"><b>${title} · ${done} / ${q.total} 张已完成</b><span>${eta?(q.pilot?'首组':'本轮')+'预计还需约 '+eta+' 分钟':''}</span></div>
+      ${q.seeds?.length?`<small>按样扩款 · ${q.seeds.length} 张样品 × 每款 ${q.total/q.seeds.length} 张</small>`:''}
       <progress max="${q.total}" value="${done}" aria-label="本批完成图片"></progress>
       <div class="PODFLOW-statline">${[['已完成',done],['执行中',running],['未派发',pending],['需核对',failed+flags.length]].map(([label,n])=>`<div><b>${n}</b>${label}</div>`).join('')}</div>
-      <small>${esc(info)}</small>${q.note?`<p>${esc(q.note)}</p>`:''}
+      <small>${esc(info)}</small>${q.channel&&q.channel!=='codex'?`<small>${esc(channels[q.channel])} · 本轮计划网页 ${q.webCount} 张 · 累计已收网页 ${s.all.filter(j=>j.provider==='web'&&j.status==='done').length} 张 / Codex ${s.all.filter(j=>j.provider==='codex'&&j.status==='done').length} 张</small>`:''}${q.note?`<p>${esc(q.note)}</p>`:''}
       ${audited.length?`<small>独立视觉审核 · 建议通过 ${checked} · 需核对 ${audited.filter(j=>!['ok','pending'].includes(j.vision)).length} · 等待审核 ${audited.filter(j=>j.vision==='pending').length}</small>`:''}
       ${flags.length?`<div class="PODFLOW-alert">需单独复核 · 第 ${esc(flags.map(j=>parseInt(j.variant)).join('、'))} 张。已排除在批量分款之外。</div>`:''}
       ${threads.length?`<details class="PODFLOW-threads" data-batch="${esc(q.round)}"><summary>主会话记录 · ${threads.length}</summary><div>${threads.map(t=>{
@@ -151,7 +233,7 @@ const PODFLOWRuns=(()=>{
     const p=j.spu&&db.products.find(x=>x.id===j.spu)
     if(!src?.b?.ok||j.spu&&(!p||p.ref+'-'+p.bid!==q.source)||q.art&&!p?.art)throw Error('请先恢复本批所用的商品、底图和图案。')
     return compose({id:j.id,stage:'design',resume:s,title:j.title,brief:j.brief,source:q.source,spu:j.spu,
-      quantity:pending,art:q.art?p.art:null,parent:j.parent,color:j.color})
+      quantity:pending,art:q.art?p.art:null,parent:j.parent,color:j.color,seeds:q.seeds})
   }
   function mappingReport(j){
     if(!j.mapping||!j.shape)return ''
@@ -205,6 +287,7 @@ const PODFLOWRuns=(()=>{
     if(!j.provider&&!cmd&&!summary&&!scanning)return ''
     return `<section class="PODFLOW-result"><div class="PODFLOW-between"><h3>${title} · ${esc(j.title)}${j.variant&&j.variant!=='1/1'?' · 第 '+esc(j.variant)+' 张':''}</h3>${origin}</div>
       ${summary?dashboard(summary):''}
+      ${j.provider==='web'?'<p class="PODFLOW-chip">ChatGPT 网页</p>':''}
       ${done&&output&&j.vision?`<button class="PODFLOW-btn" type="button" data-podflow="compare" data-key="${esc(j.images[0])}">与底图对照</button>`:''}
       ${scanning?`<p>${esc(j.queue.note)}</p>`:''}
       ${mappingReport(j)}
@@ -227,8 +310,13 @@ const PODFLOWRuns=(()=>{
     options=inputs()
     chose={parent,id,art,resume:preset.resume,spu:preset.spu||'',color:preset.color||'',mode:preset.mode,purpose:preset.purpose||'',ticket:preset.ticket||'',target:preset.target,before:preset.before,extra:preset.extra||[]}
     const items=[['','不发送图片'],...options.map(x=>[x.id,x.id+' · '+x.name])]
-    pop(chose.resume?'继续本批 · 只发未派发的 '+quantity+' 张':'交给 Agent',`<form id="PODFLOW-runform">
+    chose.seeds=preset.seeds?.length?preset.seeds:null
+    chose.fixedQuantity=chose.seeds?quantity:0
+    pop(chose.resume?'继续本批 · 只发未派发的 '+quantity+' 张':chose.seeds?'按样扩款 · 新增 '+quantity+' 张':'交给 Agent',`<form id="PODFLOW-runform">
       ${reviewPanel(chose.resume)}
+      ${chose.seeds?`<section class="PODFLOW-picked"><b>${chose.seeds.length} 张样品 · 每款 ${(chose.resume?.q.total||quantity)/chose.seeds.length} 张</b>
+        <div>${chose.seeds.map(s=>`<img src="https://media.podflow.invalid/PODFLOW-media/${esc(s.sha)}" alt="${esc(s.aim)}" title="${esc(s.aim)}" loading="lazy">`).join('')}</div>
+        <small>按样品轮流派发，每张只附对应参考图。可在确认窗口逐张检查指令。</small></section>`:''}
       ${field('title','任务名',title,'例如 华夫格长袖 · 看台人浪','required maxlength="120"'+(id?' readonly':''))}
       <div class="PODFLOW-pair">${select('stage','这一步做什么',Object.entries(labels),stage)}
       ${select('source','附带素材',items,source)}</div>
@@ -240,6 +328,7 @@ const PODFLOWRuns=(()=>{
         <label hidden>选择平面印花（PNG 或 JPEG）<input type="file" accept="image/png,image/jpeg" name="flat" /></label>
       </section>
       ${PODFLOWBatch.render('PODFLOW-runQuantity',quantity)}
+      ${channelPicker()}
       <section id="PODFLOW-dispatch" class="PODFLOW-dispatch" hidden>
         <div class="PODFLOW-between"><b>派发方式</b><button id="PODFLOW-hundred" type="button">100 张 · 25 × 4</button></div>
         <div class="PODFLOW-modes">
@@ -258,13 +347,29 @@ const PODFLOWRuns=(()=>{
         <details><summary>内置制图指令</summary><p id="PODFLOW-instruction"></p></details>
       </section>
       <div id="PODFLOW-choices"></div>
-      <div class="PODFLOW-row">${id||chose.purpose||chose.spu?'':click('queue','只存文字')}<span id="PODFLOW-submit" class="PODFLOW-row"></span></div>
+      <div class="PODFLOW-row">${id||chose.purpose||chose.spu||chose.seeds?'':click('queue','只存文字')}<span id="PODFLOW-submit" class="PODFLOW-row"></span></div>
     </form>`)
     const form=$('#PODFLOW-runform')
     form.onsubmit=e=>e.preventDefault()
+    if(!linkBusy)linkState=null
     if(chose.purpose||chose.spu||chose.resume)form.elements.stage.disabled=true
     if(chose.extra.length||chose.spu||chose.resume)form.elements.source.disabled=true
     const e=form.elements
+    if(chose.seeds){
+      e.stage.disabled=e.source.disabled=true
+      e.mapping.querySelector('option[value=local]').disabled=true
+      if(!chose.resume&&quantity>1)e.strategy.value='pool'
+    }
+    e.webHost.disabled=!!chose.resume
+    $('#PODFLOW-channel').onchange=event=>{
+      if(event.target.name==='webHost')e.autoDownload.checked=false
+      if(event.target.name==='channel'){
+        e.autoDownload.checked=false
+        e.strategy.value=channel(e)==='codex'?'serial':'pool'
+        e.parallel.value=''
+      }
+      choices()
+    }
     if(saved.limit)e.parallel.append(new Option(saved.limit,saved.limit,true,true))
     $('#PODFLOW-hundred').onclick=()=>{
       const q=$('#PODFLOW-runQuantity')
@@ -294,22 +399,43 @@ const PODFLOWRuns=(()=>{
     const step=form.elements.stage.value,src=options.find(x=>x.id===form.elements.source.value)
     const box=$('#PODFLOW-performance'),boost=form.elements.boost,fast=env?.acceleration
     const mapping=step==='design'?form.elements.mapping.value:'',local=mapping==='local'
+    const route=channel(form.elements),browser=route!=='codex'
+    $('#PODFLOW-channel').hidden=step==='plan'||local
+    $('#PODFLOW-webOptions').hidden=!browser
+    const chrome=form.elements.webHost.value==='chrome'
+    $('#PODFLOW-connectChrome').hidden=!chrome
+    $('#PODFLOW-connectEmbedded').hidden=chrome
+    if(browser&&chrome){
+      if(!linkState)return testChrome()
+      showChrome()
+    }
+    form.querySelector('[name=channel][value=mixed]').closest('label').hidden=step!=='design'
+    if(step!=='design'&&route==='mixed'){form.elements.channel.value='web';return choices()}
+    if(!browser)form.elements.autoDownload.checked=false
+    $('#PODFLOW-downloadHint').textContent=form.elements.autoDownload.checked?
+      '自动下载 → 校验原图 → 关闭任务页 → 归档与审核 → 下一轮。异常暂停，不会重复生图。':
+      '手动下载 · 每张点一次网页图片的「下载」，之后自动校验和归档。'
     $('#PODFLOW-mapper').hidden=step!=='design'
     form.elements.flat.parentElement.hidden=!local
     $('#PODFLOW-mapTip').textContent=mapping?'适合双袖可见的浅色白模，包括真人、连帽和拉链款。首次用 Codex 定位衣片与遮挡，后续自动复用。请核对发丝、手、抽绳、袋口和门襟。'+(local?'只贴合一张已有平面图，分区已缓存时无需重新制图。':'每款只生成一张满版平面印花，本地保留白模光影。'):'适合多层服装或大范围交叉遮挡，由模型编辑整件衣服。'
-    box.hidden=step==='plan'||local
+    box.hidden=step==='plan'||local||browser
     boost.disabled=box.hidden||!fast
     if(boost.disabled||boost.dataset.model!==fast?.model||boost.dataset.tier!==fast?.speed)boost.checked=false
     boost.dataset.model=fast?.model||''
     boost.dataset.tier=fast?.speed||''
     $('#PODFLOW-model').textContent=fast?'加速制图 · '+profileName(fast):env?'当前未检测到可用加速档':'正在检查 Codex 模型和速度'
     $('#PODFLOW-speedHint').textContent=fast?'提高 Codex 响应速度，会增加额度消耗。仅本次生效，图片渲染耗时可能不变。':'保留默认执行方式。登录后可重新检查环境。'
-    $('#PODFLOW-instruction').textContent=mapping?PODFLOWBatch.promptFor({mapping,brief:''},!!chose.art):PODFLOWBatch.production(step)
+    $('#PODFLOW-instruction').textContent=mapping?PODFLOWBatch.promptFor({mapping,brief:''},!!(chose.art||chose.seeds)):PODFLOWBatch.production(step)
     const counter=$('#PODFLOW-runQuantity')
-    counter.hidden=counter.disabled=step!=='design'||!!chose.resume||local
-    let quantity=1
+    counter.hidden=counter.disabled=step!=='design'||!!chose.resume||!!chose.seeds||local
+    let quantity=chose.fixedQuantity||1
     if(!counter.disabled)try{quantity=PODFLOWBatch.read(counter)}catch{quantity=0}
     if(chose.resume)quantity=chose.resume.pending
+    const mixBlocked=route==='mixed'&&!chose.resume&&quantity<2
+    const needsCodex=route==='mixed'||step==='design'&&form.elements.vision.checked
+    const webIssue=!browser?'':mixBlocked?'混合模式请先选择至少 2 张。':chrome&&!linkState?.connected?(linkBusy?'正在检测扩展，检测完成后可提交。':'请先连接 Chrome 扩展。'):!chrome&&!env?.web?'缺少专用浏览器，请重新构建桌面版。':env?.powershell===false?'图片登记需要 PowerShell 7。':
+      needsCodex&&!env.agents.find(a=>a.id==='codex'&&a.ready&&(route==='web'||a.images))?'混合制图和独立审核需要可用的 Codex。纯网页整衣生成可取消独立审核。':''
+    $('#PODFLOW-webHint').textContent=webIssue||(route==='mixed'?'奇数张交给 Codex，偶数张交给网页。每张只发一次。':'由网页生成图片。首次白模定位和独立审核仍使用 Codex。')
     strategy(form,step,quantity)
     const art=local?chose.flat||chose.art:step==='design'&&chose.art
     const imgs=[src?.file,art,...chose.extra].filter(Boolean)
@@ -322,6 +448,10 @@ const PODFLOWRuns=(()=>{
       ${duplicate?`<label class="PODFLOW-check"><input name="redo" type="checkbox" required>已有 ${duplicate.id}。仍要再制作一张底图</label>`:''}`
     $('#PODFLOW-choices').innerHTML=`<p class="PODFLOW-tip">${local?'本地贴图。新白模需要视觉定位，勾选审核将另发白模和成图。':step==='plan'?'本次仅返回文字。':step==='blank'?'只请求一张底图。':'本次出 '+quantity+' 张，各用不同构图，逐张消耗图像额度。失败或停止后不再派发新任务。'}结果等你审核后再继续。</p>`
     $('#PODFLOW-submit').innerHTML=(env?.agents||[]).filter(a=>step==='plan'||a.id==='codex').map(a=>{
+      if(browser){
+        const reason=issue||webIssue
+        return click(route,channels[route]+' · 出 '+quantity+' 张',true,`title="${esc(reason||channels[route])}" ${reason||inFlight?'disabled':''}`)
+      }
       const reason=issue||(local&&!form.elements.vision.checked?'':!a.ready?a.reason:step!=='plan'&&!local&&!a.images?'当前不支持出图':src&&a.id==='claude'?'当前只支持无附件文字':'')
       const button=local?'应用已有印花':boost.checked&&a.id==='codex'?'应用并执行 · Codex × '+quantity:(a.id==='codex'?'Codex':'Claude')+(step==='plan'?' · 执行':' · 出 '+quantity+' 张')
       return click(a.id,button,a.id==='codex',`title="${esc(reason||a.name)}" ${reason||inFlight?'disabled':''}`)
@@ -329,12 +459,17 @@ const PODFLOWRuns=(()=>{
   }
   function noteEmpty(){note('请填写任务名和本次要求。')}
   function confirmSpeed(profile,quantity,d,resuming,preview,pilot,vision){
+    const web=d.channel!=='codex'
+    const round=preview?.list||[{index:1}]
+    const pages=round.filter(p=>lane(d.channel,p.index)==='web').length
     const alert=document.createElement('dialog')
     alert.id='PODFLOW-cost'
     alert.setAttribute('aria-labelledby','PODFLOW-costTitle')
     alert.innerHTML=`<div class="PODFLOW-dlgtitle"><h2 id="PODFLOW-costTitle">${resuming?'确认继续派发':profile?'确认使用加速档':d.width?'确认新建 Codex 会话':quantity===1?'确认制图':'确认批量制图'}</h2></div>
-      <div class="PODFLOW-dlgbody"><strong>${profile?esc(profileName(profile)):'Codex'} · 本次 ${quantity} 张</strong>
+      <div class="PODFLOW-dlgbody"><strong>${profile?esc(profileName(profile)):channels[d.channel]} · 本次 ${quantity} 张</strong>
+      ${web?`<p class="PODFLOW-trial">确认后将按序号分配本轮任务。网页 ${pages} 张，Codex ${round.length-pages} 张。${d.webHost==='chrome'?'请保留 Chrome 连接页，使用该浏览器中新开的对话。':'使用独立 WebView2 窗口。'}发送设计指令与对应附件，对话可能保留在你的账号中。${d.autoDownload?'整批自动下载。收到并校验图片后，自动关闭任务页，进入所选审核和下一轮。':'请在每个网页点一次图片下载，完成后自动归档。'}登录失效、需要验证或限额时会停止补位。</p>`:''}
       <b>${esc(explain(d,quantity,pilot))}</b>
+      ${chose.seeds?`<p class="PODFLOW-trial">本轮派发 ${round.length} 张。按已选样品分别发送参考图和本次方向，每次只生成 1 张。原任务和原商品保持不变。</p>`:''}
       ${pilot?`<div class="PODFLOW-trial">先出 ${pilot} 张 · 余下 ${quantity-pilot} 张暂停等审。${d.width?'本轮启动 '+Math.ceil(pilot/d.width)+' 个主会话。':''}</div>`:''}
       ${preview?`<details class="PODFLOW-briefs"><summary>查看派发前的提示词 · ${preview.all.length} 张已检查构图指令</summary>
         <select aria-label="查看主会话和单张任务的提示词"></select><pre></pre><small>独立任务共用已确认底图。不同指令仍可能产生相似图片。</small></details>`:''}
@@ -349,9 +484,16 @@ const PODFLOWRuns=(()=>{
     document.body.append(alert)
     return new Promise(resolve=>{
       const [cancel,start]=alert.querySelectorAll('button')
-      cancel.onclick=()=>alert.close('cancel')
-      start.onclick=()=>alert.close('start')
-      alert.onclose=()=>{const yes=alert.returnValue==='start';alert.remove();resolve(yes)}
+      // A hidden WebView can defer the close event until the next paint.
+      function finish(yes){
+        alert.onclose=null
+        if(alert.open)alert.close()
+        alert.remove()
+        resolve(yes)
+      }
+      cancel.onclick=()=>finish(false)
+      start.onclick=()=>finish(true)
+      alert.onclose=()=>finish(false)
       alert.showModal()
     })
   }
@@ -362,22 +504,34 @@ const PODFLOWRuns=(()=>{
     const title=el.title.value.trim(),note=el.brief.value.trim()
     if(!title||!note)return noteEmpty()
     if(provider!=='queue'&&!f.reportValidity())return
-    const quantity=chose.resume?.pending||(stage==='design'&&el.mapping.value!=='local'&&provider!=='queue'?PODFLOWBatch.read($('#PODFLOW-runQuantity')):1)
+    const quantity=chose.resume?.pending||chose.fixedQuantity||(stage==='design'&&el.mapping.value!=='local'&&provider!=='queue'?PODFLOWBatch.read($('#PODFLOW-runQuantity')):1)
     const d=settings(f,quantity)
     const pilot=trialSize(f,quantity,d)
-    const mapping=stage==='design'&&provider==='codex'?el.mapping.value:''
+    const drawing=Object.hasOwn(channels,provider)
+    const browser=provider==='web'||provider==='mixed'
+    if(drawing&&stage!=='plan'&&provider!==d.channel)throw Error('生图渠道已变动，请重新确认。')
+    const mapping=stage==='design'&&drawing?el.mapping.value:''
     const art=mapping==='local'?chose.flat||chose.art:chose.art
-    const preview=stage==='design'&&provider==='codex'?{...planned(note,quantity,d,pilot),mapping}:null
+    const preview=stage==='design'&&drawing?{...planned(note,quantity,d,pilot),channel:provider,mapping}:null
     const vision=!!preview&&el.vision.checked
     const accelerate=provider==='codex'&&stage!=='plan'&&el.boost.checked
-    let performance={}
+    const performance={}
+    if(chose.seeds){
+      if(!drawing||stage!=='design'||mapping==='local')throw Error('请用制图渠道提交扩款计划。')
+      performance.seeds=chose.seeds
+    }
     if(accelerate){
       const fast=env?.acceleration
       if(!fast||el.boost.dataset.model!==fast.model||el.boost.dataset.tier!==fast.speed)throw Error('请重新核对 Codex 速度选项。')
-      performance={model:fast.model,speed:fast.speed,fastConfirmed:true}
+      Object.assign(performance,{model:fast.model,speed:fast.speed,fastConfirmed:true})
     }
-    if(preview||accelerate||quantity>1||chose.resume){
+    if(preview||browser||accelerate||quantity>1||chose.resume){
       if($('#PODFLOW-cost')||!await confirmSpeed(accelerate?performance:null,quantity,d,!!chose.resume,preview,pilot,vision))return
+      if(browser){
+        if(channel(el)!==provider||d.webHost!==el.webHost.value||d.autoDownload!==el.autoDownload.checked)throw Error('请重新确认网页下载方式。')
+        Object.assign(performance,{webHost:d.webHost,webConfirmed:true,autoDownload:d.autoDownload,downloadAuthorized:d.autoDownload})
+        el.autoDownload.checked=false
+      }
       if(!f.isConnected||!dialog.open||inFlight||accelerate&&(!el.boost.checked||performance.model!==env?.acceleration?.model||performance.speed!==env?.acceleration?.speed))return
       Object.assign(performance,{mapping,mapConfirmed:!!mapping,vision,visionConfirmed:vision,pilot,reviewConfirmed:el.reviewed?.checked===true,width:d.width,workers:d.workers,parallelConfirmed:true,sessionConfirmed:!!d.width})
     }
@@ -387,7 +541,7 @@ const PODFLOWRuns=(()=>{
       if(stage==='blank'||chose.purpose==='ideas')state.prod=''
     }
     const current=product()
-    const taskSpu=chose.spu||chose.target?.id||(stage==='design'&&src?.b?.id!==current?.bid?'':current?.id||'')
+    const taskSpu=chose.seeds?chose.spu:chose.spu||chose.target?.id||(stage==='design'&&src?.b?.id!==current?.bid?'':current?.id||'')
     if(!taskSpu)state.prod=''
     PODFLOWFeed.sync()
     const meta={context:state.ref||'',spu:taskSpu,color:chose.color,purpose:chose.purpose,ticket:chose.ticket,space:db.space}
@@ -406,6 +560,148 @@ const PODFLOWRuns=(()=>{
     if(!res.ok)throw Error('图片读取失败，请先检查清单。')
     const blob=await res.blob()
     return readFile(new File([blob],item.id+'.'+(blob.type==='image/jpeg'?'jpg':'png'),{type:blob.type}))
+  }
+  // PODFLOW · Maxwell · select across runs without opening another product's feed.
+  function production(){
+    const owner=db,r=ref(),parent=product()
+    const byId=new Map(images.map(i=>[i.id,i]))
+    const scopes=inputs().filter(x=>x.r===r&&x.b?.ok&&(!parent||parent.bid===x.b.id))
+    const rows=[]
+    for(const src of scopes){
+      const scope={space:db.space,context:r.id,spu:parent?.id||'',source:src.id}
+      for(const job of available){
+        if(!PODFLOWBatch.eligible(job,scope))continue
+        const proof=byId.get(job.images[0]),art=byId.get(job.printId)||proof
+        if(!proof||!art||job.printId&&art===proof)continue
+        rows.push({job,src,proof,art,scope})
+      }
+    }
+    if(!rows.length){
+      pop('批量生产',`<p>当前商品或版型还没有可以使用的成图。</p><p>请先确认底图，在「主题设计」生成样品，或在「Agent 进度」切换到已有成图的商品。已退回、重复、待复核和仍在审核的图片不会进入生产。</p>`)
+      return
+    }
+    const choices=scopes.filter(s=>rows.some(v=>v.src===s))
+    const first=rows.find(v=>v.job.id===active?.id)||rows[0]
+    pop('批量生产',`<form id="PODFLOW-production">
+      <div class="PODFLOW-bulkTabs">
+        <label><input type="radio" name="route" value="expand" checked><span><b>按样扩款</b><small>每款再生成几张新图</small></span></label>
+        <label><input type="radio" name="route" value="products"><span><b>已有图建款</b><small>批量创建商品，不再生图</small></span></label>
+      </div>
+      <div class="PODFLOW-between">${select('base','已确认底图',choices.map(s=>[s.id,s.id+' · '+s.r.name]),first.src.id)}
+        <button type="button" id="PODFLOW-pickAll" class="PODFLOW-btn">全选可用图</button></div>
+      <small id="PODFLOW-available"></small>
+      <div id="PODFLOW-proofs" class="PODFLOW-series"></div>
+      <section id="PODFLOW-expand"><div class="PODFLOW-row">
+        ${field('each','每款新增','4','','type="number" min="1" max="300" step="1"')}
+        <small>按样品轮流派发，合计最多 300 张。每张附对应原画或成衣图。</small>
+      </div></section>
+      <section id="PODFLOW-products" hidden>
+        <div class="PODFLOW-pair">${field('prefix','系列标题','',parent?.title||'沿用任务名，自动编号','maxlength="160"')}
+          ${field('price','统一售价','','可留空','inputmode="decimal"')}</div>
+        <div class="PODFLOW-pair">${field('colors','共同颜色','','如 NV=Navy，留空沿用原款')}
+          ${field('sizes','共同尺码','',parent?.sizes||'如 S,M,L,XL')}</div>
+        <small>仅在所有主图颜色相同时填写共同颜色。草稿不继承图片链接、授权或售价。规格缺失可稍后补齐。</small>
+      </section>
+      <div class="PODFLOW-between PODFLOW-bulkTotal"><b role="status" id="PODFLOW-summary"></b>
+        <button type="submit" id="PODFLOW-produce" class="PODFLOW-btn PODFLOW-primary" disabled>下一步</button></div>
+    </form>`,true)
+    const f=$('#PODFLOW-production'),el=f.elements,box=$('#PODFLOW-proofs'),go=$('#PODFLOW-produce')
+    const all=$('#PODFLOW-pickAll'),summary=$('#PODFLOW-summary')
+    let list=[],busy=false
+    const mode=()=>el.route.value==='expand'
+    const selected=()=>Array.from(box.querySelectorAll('[type=checkbox]:checked:not(:disabled)')).map(c=>({...list[Number(c.value)],aim:c.closest('article').querySelector('[data-aim]').value.trim()}))
+    const settings=()=>Object.fromEntries(['prefix','price','sizes','colors'].map(k=>[k,el[k].value.trim()]))
+    const used=new Set(db.products.flatMap(p=>p.media.map(m=>m.proofSha).filter(Boolean)))
+    function fill(){
+      const seen=new Set()
+      const expand=mode()
+      $('#PODFLOW-expand').hidden=!expand
+      $('#PODFLOW-products').hidden=expand
+      el.each.disabled=!expand
+      const inScope=rows.filter(v=>v.src.id===el.base.value)
+      list=inScope.filter(({job,proof,art})=>{
+        const key=expand?art.sha:proof.sha
+        if(seen.has(key)||!expand&&(findAccepted(job)||used.has(key)))return false
+        seen.add(key);return true
+      })
+      $('#PODFLOW-available').textContent=new Set(list.map(v=>v.job.batch)).size+' 批 · '+list.length+' 张可选。已过滤重复和审核异常'+(expand?'。可逐张修改设计方向。':'，跳过已建款。请先核对每张主图。')
+      box.innerHTML=list.map(({job,proof,art},i)=>`<article>
+        <label><img loading="lazy" src="https://media.podflow.invalid/PODFLOW-media/${proof.sha}" alt="${esc(job.title)}">
+          <span><input type="checkbox" value="${i}">${esc(job.title)}</span></label>
+        <small>${esc((job.updated||'').slice(0,10))} · ${esc(job.variant||'1/1')} · ${job.vision==='ok'?'审核建议通过':'需人工核对'}</small>
+        <input type="text" aria-label="样品 ${i+1} 的设计方向" maxlength="120" data-aim value="${esc(job.title)}" ${expand?'':'hidden'}>
+        ${expand?`<small>参考${art===proof?'成衣':'原画'} · 已安排 ${PODFLOWBatch.nextOffset(job.id,available)} 张</small>`:''}
+      </article>`).join('')||'<p>没有可新建商品的图片。已采用的成图仍可用于扩款。</p>'
+      all.disabled=!list.length
+      update()
+    }
+    function asDrafts(items,values){
+      return POD.productionDrafts(db,items[0].src.r,items[0].src.b,items.map(v=>({job:v.job,sha:v.proof.sha,file:v.file||v.proof})),parent,values)
+    }
+    const makeSeeds=items=>items.map(v=>({id:v.job.id,sha:v.art.sha,aim:v.aim,offset:PODFLOWBatch.nextOffset(v.job.id,available)}))
+    function update(){
+      if(busy)return
+      const items=selected(),n=items.length
+      all.textContent=n&&n===list.length?'清空选择':'全选可用图'
+      go.disabled=true
+      go.textContent=mode()?'下一步 · 设置派发':'核对通过并建款'
+      if(!n){summary.textContent='请选择样品';return}
+      try{
+        if(mode()){
+          const each=PODFLOWBatch.quantity(el.each.value)
+          PODFLOWBatch.productionPlans('预览',each*n,makeSeeds(items))
+          summary.textContent=n+' 款 × '+each+' 张 ＝ 新增 '+(n*each)+' 张'
+        }else{
+          const {skuCount,unfinished}=asDrafts(items,settings())
+          summary.textContent=n+' 个 SPU · '+skuCount+' 个 SKU'+(unfinished?' · '+unfinished+' 款待补规格':'')
+        }
+        go.disabled=false
+      }catch(e){summary.textContent=e.message}
+    }
+    f.oninput=e=>{if(!['route','base'].includes(e.target.name))update()}
+    f.onchange=e=>['route','base'].includes(e.target.name)?fill():update()
+    all.onclick=()=>{
+      const on=selected().length!==list.length
+      for(const c of box.querySelectorAll('input[type=checkbox]'))c.checked=on
+      update()
+    }
+    f.onsubmit=async event=>{
+      event.preventDefault()
+      if(busy||go.disabled)return
+      const items=selected(),expand=mode(),values=settings(),src=items[0].src
+      const total=expand?items.length*PODFLOWBatch.quantity(el.each.value):0
+      busy=true
+      const controls=Array.from(f.elements).filter(c=>!c.disabled)
+      for(const c of controls)c.disabled=true
+      const valid=()=>dialog.open&&f.isConnected&&db===owner&&!locked&&!inMemory&&ref()===r&&product()===parent
+      try{
+        const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',POD.bytes(src.file)))
+        const hash=Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('')
+        if(!valid()||!src.b.ok||items.some(v=>v.job.sourceHash!==hash))throw Error('白模、流程或保存状态已变化，请重新选样。')
+        if(expand){
+          const seeds=makeSeeds(items)
+          return compose({stage:'design',source:src.id,spu:parent?.id||'',quantity:total,seeds,
+            mapping:items.every(v=>v.job.mapping)?'print':'',title:(r.name+' · 按样扩款').slice(0,120),
+            brief:'分别从所附样品提炼主题和视觉风格。保持系列质感统一，每张重新设计场景、主次关系与图形细节。'})
+        }
+        for(const [i,v] of items.entries()){
+          if(!valid())return
+          summary.textContent='读取已核对的成图 '+(i+1)+' / '+items.length
+          v.file=await loadImage(v.proof)
+        }
+        if(!valid())return
+        if(items.some(v=>!available.some(j=>j.id===v.job.id&&PODFLOWBatch.eligible(j,v.scope)&&j.updated===v.job.updated)))throw Error('审核状态已变化，请重新选择。')
+        const {drafts,skuCount,unfinished}=asDrafts(items,values)
+        db.products.push(...drafts.map(PODFLOWMarket.prepare))
+        state.prod=drafts[0].id;state.checked=new Set(drafts.map(p=>p.id))
+        save();dialog.close();goto(unfinished?4:5)
+        note('已建 '+drafts.length+' 款、'+skuCount+' 个 SKU，已在批量导出中选中。')
+      }catch(e){error(e)}finally{
+        busy=false
+        if(f.isConnected){for(const c of controls)c.disabled=false;update()}
+      }
+    }
+    fill()
   }
   function candidates(j){
     return available.filter(v=>v.batch===j.batch&&v.status==='done'&&v.stage==='design'&&!v.duplicate&&!flagged(v)&&!findAccepted(v)&&
@@ -470,7 +766,7 @@ const PODFLOWRuns=(()=>{
       if(findAccepted(j))return
       const r=src.r
       selectRef(r.id)
-      const props={file,job:j.id,tool:j.agent+' CLI',prompt:j.prompt||j.brief,exact:true,time:j.updated}
+      const props={file,job:j.id,tool:j.provider==='web'?'ChatGPT 网页':j.agent+' CLI',prompt:j.prompt||j.brief,exact:true,time:j.updated}
       if(base){
         const b={...props,id:'B'+POD.id(r.blanks.length+1),mode:j.mode||r.mode,ok:true,keep:r.keep,tint:r.tint}
         r.blanks.push(b)
@@ -489,6 +785,22 @@ const PODFLOWRuns=(()=>{
     }
   }
   function feedback(data){
+    if(data.type==='chromeReady'){
+      tryUntil=Date.now()+90000
+      if(linkState&&data.dir){linkState.dir=data.dir;if($('#PODFLOW-connectChrome'))showChrome()}
+      note('已准备扩展目录，加载后将自动检测。')
+      testChrome()
+    }
+    if(data.type==='chromeStatus'){
+      linkBusy=false;clearTimeout(linkWatch);linkState=data
+      if(data.connected)tryUntil=0
+      choices()
+      if(!data.connected&&Date.now()<tryUntil)setTimeout(()=>{
+        const f=$('#PODFLOW-runform')
+        if(f&&dialog.open&&channel(f.elements)!=='codex'&&f.elements.webHost.value==='chrome'&&linkState===data)testChrome()
+      },1400)
+      return
+    }
     if(data.type==='environment'){env=data;lastError='';choices()}
     if(data.type==='runIssue'||data.type==='problem'){lastError=data.message;inFlight=false;choices();note(data.message)}
     if(data.type==='settled'||data.type==='queued'){inFlight=false;lastError=''}
@@ -506,9 +818,17 @@ const PODFLOWRuns=(()=>{
   async function action(k,sessionId){
     const j=active
     switch(k){
+      case 'production':return production()
       case 'openSession':return send('openSession',{id:sessionId})
       case 'detect':return send('detect')
-      case 'queue':case 'codex':case 'claude':return submit(k)
+      case 'webLogin':return send('webLogin')
+      case 'chromePrepare':return send('chromePrepare')
+      case 'chromeCheck':return testChrome()
+      case 'chromeLoginCheck':return testChrome(true)
+      case 'chromeCopy':
+        if(linkState?.dir){await navigator.clipboard.writeText(linkState.dir);note('扩展目录已复制')}
+        return
+      case 'queue':case 'codex':case 'claude':case 'web':case 'mixed':return submit(k)
       case 'base':return compose({stage:'blank',source:ref().id,title:ref().name+' · '+ref().mode,mode:ref().mode,brief:POD.blankPrompt(ref())})
       case 'fromDraft':{
         const p=product(),base=pinned(p)

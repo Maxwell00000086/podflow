@@ -15,3 +15,7 @@ podflow.html
 
 .maxwell/
 maxwell.html
+
+# PODFLOW · keep a local browser pairing out of source control
+chrome/pair.js
+ChromeConnector/

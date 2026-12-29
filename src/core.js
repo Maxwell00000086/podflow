@@ -58,11 +58,52 @@ function seriesDrafts(db,r,b,entries,parent){
     p.sizes=parent?.sizes||''
     if(parent?.title)p.title=parent.title+' · '+no
     if(parent?.exclude)p.exclude=parent.exclude.filter(s=>s.startsWith(parent.id+'-')).map(s=>p.id+s.slice(parent.id.length))
-    p.media.push({id:'A001',role:'主图',color:c?.code||'',file,job:j.id,tool:j.agent+' CLI',time:j.updated,
+    p.media.push({id:'A001',role:'主图',color:c?.code||'',file,job:j.id,tool:j.provider==='web'?'ChatGPT 网页':j.agent+' CLI',time:j.updated,
       prompt:j.prompt,exact:true,ok:true,url:'',alt:'',place:''})
     temp.products.push(p);out.push(p)
   }
   return out
+}
+// PODFLOW · Maxwell · an explicit human selection can span several completed batches.
+// Stage drafts in memory first. A missing photo or an invalid size must leave zero new SPUs.
+function productionDrafts(db,r,b,entries,parent,settings={}){
+  if(!entries.length||entries.length>300)throw Error('请选择 1 至 300 张商品图。')
+  const {prefix='',colors='',sizes='',price=''}=settings
+  if(colors&&options(colors).length!==1)throw Error('一张主图仅对应一种颜色，请填写一个颜色代码。')
+  if(price&&(!/^\d+(\.\d{1,2})?$/.test(price)||!Number.isFinite(+price)||+price<=0))throw Error('请输入大于零的售价，最多两位小数。')
+  const temp={...db,products:db.products.slice()}
+  const hashes=new Set(db.products.flatMap(p=>p.media.map(m=>m.proofSha).filter(Boolean)))
+  const titles=new Set(db.products.map(p=>p.title))
+  let skuCount=0,unfinished=0
+  const drafts=entries.map(({file,job,sha},index)=>{
+    if(!/^[a-f0-9]{64}$/.test(sha)||hashes.has(sha)||job.warning||job.vision&&job.vision!=='ok'||
+      job.context!==r.id||job.images?.[0]!=='PODFLOW-AI-'+job.id)throw Error('存在重复、跨版型或未通过审核的图片。')
+    hashes.add(sha)
+    const [p]=seriesDrafts(temp,r,b,[{file,job}],parent)
+    const key=(prefix||parent?.title||parent?.theme||job.title).trim()
+    let n=index+1
+    do{p.title=key+' · '+id(n++)}while(titles.has(p.title))
+    titles.add(p.title)
+    p.theme=p.title
+    p.art=null
+    p.price=price
+    if(colors){p.colors=colors;p.media[0].color=options(colors)[0].code}
+    if(sizes)p.sizes=sizes
+    if(colors||sizes)p.exclude=[]
+    if(p.colors&&p.sizes){
+      const count=variants(p).length
+      if(!count)throw Error('这组规格没有可用 SKU。')
+      skuCount+=count
+    }else{
+      if(p.sizes)variants({...p,colors:'SAMPLE'})
+      unfinished++
+    }
+    p.media[0].proofSha=sha
+    p.media[0].originBatch=job.batch
+    temp.products.push(p)
+    return p
+  })
+  return {drafts,skuCount,unfinished}
 }
 function options(text){
   if(!text.trim())return []
@@ -171,7 +212,7 @@ function skuRows(ps){
   }
   return rows
 }
-const api={id,low,blankPrompt,designPrompt,newProduct,seriesDrafts,options,variants,issues,linkOK,sales,shopify,csv,bytes,ext,mediaName,manifest,skuRows}
+const api={id,low,blankPrompt,designPrompt,newProduct,seriesDrafts,productionDrafts,options,variants,issues,linkOK,sales,shopify,csv,bytes,ext,mediaName,manifest,skuRows}
 if(typeof module!=='undefined')module.exports=api
 else root.POD=api
 })(globalThis)

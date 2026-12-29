@@ -6,7 +6,7 @@ Push-Location $root
 try{
   $ver='1.0.4402.50'
   $pkg="$root/.local/webview2-$ver"
-  $dst="$root/dist/PODFLOW-0.13.0"
+  $dst="$root/dist/PODFLOW-0.15.0"
   $buildArgs=@("tools/build.cjs","--desktop")
   if($CheckBuild){
     $check="$root/.local/desktop-check-"+[guid]::NewGuid().ToString("N")
@@ -85,7 +85,12 @@ try{
   $flags=$flags | ForEach-Object {$_[0]+$_.Substring(1).Replace('/','\')}
   & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" @flags "$root\desktop\Studio.cs" "$root\desktop\PODFLOWBridge.cs" "$root\desktop\PODFLOWCheck.cs" "$root\desktop\PODFLOWExecution.cs" "$root\desktop\PODFLOWUpdate.cs"
   if($LASTEXITCODE){throw 'Desktop build failed.'}
+  $webFlags=$flags | Where-Object {$_ -notlike '/out:*'}
+  & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" @webFlags "/out:$dst\PODFLOW.Web.exe" "/resource:$root\desktop\gpt-page.js,PODFLOW.gpt" "$root\desktop\PODFLOWWeb.cs"
+  if($LASTEXITCODE){throw 'Web browser build failed.'}
   if($CheckBuild){
+    Copy-Item -LiteralPath "$root/tools/web-draw.cjs","$root/tools/chrome.cjs" -Destination "$sandbox/tools/"
+    Copy-Item -LiteralPath "$root/test/web-fixture.html" -Destination $check
     $proc=Start-Process -FilePath $exe -WorkingDirectory $dst -WindowStyle Hidden -PassThru
     $limit=[datetime]::UtcNow.AddSeconds(30)
     while(!(Test-Path "$check/ready.txt") -and !$proc.HasExited -and [datetime]::UtcNow -lt $limit){Start-Sleep -Milliseconds 160}
@@ -104,16 +109,18 @@ try{
       node "$root/test/desktop-fixture.cjs" $sandbox
       if($LASTEXITCODE){throw "Image replay failed"}
     }
-    if(!$proc.WaitForExit($(if($LiveText){155000}else{45000}))){throw "Window check timed out in $check"}
+    if(!$proc.WaitForExit(180000)){throw "Window check timed out in $check"}
     Assert-PODFLOWWindow
     if(!(Test-Path "$check/verify.txt")){throw "Desktop check failed in $check"}
     Get-Content "$check/verify.txt"
+    node "$root/test/web-host.cjs" $check
+    if($LASTEXITCODE){throw "Web browser check failed in $check"}
   }elseif($Shortcut){
     $lnk=Join-Path ([Environment]::GetFolderPath('Desktop')) 'PODFLOW.lnk'
     $shell=New-Object -ComObject WScript.Shell
     $link=$shell.CreateShortcut($lnk)
     # Update only this checkout's previous PODFLOW shortcut. Keep custom shortcuts intact.
-    $previous=@([IO.Path]::GetFullPath("$root/dist/PODFLOW-0.12.0/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.11.0/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.10.0/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.8/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.9/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.9.1/PODFLOW.exe"))
+    $previous=@([IO.Path]::GetFullPath("$root/dist/PODFLOW-0.14.0/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.13.0/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.12.0/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.11.0/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.10.0/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.8/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.9/PODFLOW.exe"),[IO.Path]::GetFullPath("$root/dist/PODFLOW-0.9.1/PODFLOW.exe"))
     if((Test-Path $lnk) -and $link.TargetPath -ne [IO.Path]::GetFullPath($exe)){
       if($link.TargetPath -notin $previous -or $link.Arguments){throw 'A different shortcut already uses this name.'}
       Copy-Item -LiteralPath $lnk -Destination "$root/.local/PODFLOW-shortcut-$([guid]::NewGuid().ToString('N')).lnk"

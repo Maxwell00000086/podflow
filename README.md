@@ -1,12 +1,25 @@
 # PODFLOW
 
-**作者 [Maxwell](https://github.com/Maxwell00000086) · Windows x64 · v0.13.0 · [MIT](LICENSE)**
+**作者 [Maxwell](https://github.com/Maxwell00000086) · Windows x64 · v0.15.0 · [MIT](LICENSE)**
 
 [English](README.en.md) · [安装指南](docs/新电脑安装.md) · [72 个主题](docs/美国POD主题清单.csv) · [Shopify 导出](docs/满版与上架.md)
 
-PODFLOW 是一款为按需印刷（POD）服装卖家设计的 Windows 桌面工作台。从一张服装照片开始，确认一张可复用的空白版型，用 Codex 生成一组不同构图的设计。审图后可以把选中的图分成独立商品，按颜色和尺码生成 SKU，最后导出商品图片和 Shopify 商品 CSV。
+PODFLOW 是一款为按需印刷（POD）服装卖家设计的 Windows 桌面工作台。从一张服装照片开始，确认一张可复用的空白版型，用 Codex、ChatGPT 网页或混合渠道生成一组不同构图的设计。审图后可以把选中的图分成独立商品，按颜色和尺码生成 SKU，最后导出商品图片和 Shopify 商品 CSV。
 
 **素材库 → 版型底图 → 主题设计 → 商品与规格 → 批量导出**
+
+## [从多轮打样到批量生产](docs/数量与去重.md)
+
+在桌面版打开 **Agent 进度 → 批量生产**，选择同一商品或版型、同一张已确认底图下的历史成图。可以跨批次选样。
+
+- **按样扩款**　逐张核对方向，设置每款新增数量。例如选 5 款、每款 8 张，合计 40 张。查看指令和额度提示，确认后按样品轮流派发。大批量默认先出首组，也可以选「直接执行整批」。
+- **已有图建款**　核对主图，填写共同颜色、尺码和售价。每张图创建一个独立商品草稿，有效规格自动生成 SKU。已建款的图片会跳过。此操作不调用生图模型。
+
+候选图由人选用。批量导出时先下载 WebP 和 PNG，选一套上传 Shopify Files。回填真实链接并补齐商品信息后，才能生成平台 CSV。
+
+## [生图渠道与自动下载](docs/网页生图.md)
+
+需要全程自动保存可选 Codex。网页和混合模式默认复用 Chrome 登录，首次选择会自动检测扩展并显示安装向导。有服务方自动提取授权时，可为整批开启自动下载。程序逐张核对、归档、关闭任务页，并在所选审核完成后继续下一轮。未取得该授权时，网页端需点一次每张图片的下载按钮。
 
 ## [检查更新](docs/桌面更新.md)
 
@@ -18,17 +31,17 @@ PODFLOW 是一款为按需印刷（POD）服装卖家设计的 Windows 桌面工
 
 ## 快速开始
 
-在 Windows 10 或 11 x64 上打开 PowerShell，运行以下命令。
+已有 0.15.0 源码时，直接双击 **Setup.cmd**。首次安装测试版可在 PowerShell 运行以下命令。已有「检查更新」按钮的用户可在工作台选择「测试版」，点击「备份并更新」。
 
 ~~~powershell
-git clone --branch beta/0.13.0 https://github.com/Maxwell00000086/podflow.git
+git clone --branch beta/0.15.0 https://github.com/Maxwell00000086/podflow.git
 Set-Location podflow
 .\Setup.cmd
 ~~~
 
-没有 Git 也可以[下载源码 ZIP](https://github.com/Maxwell00000086/podflow/archive/refs/heads/beta/0.13.0.zip)，完整解压后双击 **Setup.cmd**。
+没有 Git 也可以[下载 0.15.0 测试版源码 ZIP](https://github.com/Maxwell00000086/podflow/archive/refs/heads/beta/0.15.0.zip)，完整解压后双击 **Setup.cmd**。
 
-安装向导会检查 Node.js 22+、PowerShell 7.2+、.NET Framework 4.8 和 WebView2。按提示确认缺失组件的安装，首次构建完成后打开独立窗口。要从工作台直接出图，还需使用 ChatGPT 登录 Codex CLI，并具备可用的图片生成权限和额度。[完整依赖与迁移说明](docs/新电脑安装.md)
+安装向导会检查 Node.js 22+、PowerShell 7.2+、.NET Framework 4.8 和 WebView2。按提示确认缺失组件的安装，首次构建完成后打开独立窗口。按所选渠道登录 Codex CLI 或 ChatGPT 网页，确认具备相应图片生成权限和额度。[完整依赖与迁移说明](docs/新电脑安装.md)
 
 **使用 Codex 接手仓库**　首次在可信的 Windows 环境中打开项目并交给支持仓库指令和本机命令的 Agent 时，[项目指令](AGENTS.md) 会引导它运行 `tools/first-run.ps1` 并启动工作台。单独执行 Git 克隆只会下载文件。
 
@@ -48,7 +61,7 @@ Set-Location podflow
 
 ## 批量生产
 
-在 C 选好白模与主题，点「用 Codex 制作整衣满版」。在「派发方式」点 **100 张 · 25 × 4** 就能预览 25 个 Codex 主会话，每个分配 4 个独立制图任务。确认前会显示同时运行的组数和图片数。设备资源有限时会分轮补位。此功能使用 [Codex App Server](https://learn.chatgpt.com/docs/app-server) 的实验性动态工具，主会话会另外消耗模型额度。
+在 C 选好白模与主题，点「选择渠道制作满版」，选 Codex。在「派发方式」点 **100 张 · 25 × 4** 就能预览 25 个 Codex 主会话，每个分配 4 个独立制图任务。确认前会显示同时运行的组数和图片数。设备资源有限时会分轮补位。此功能使用 [Codex App Server](https://learn.chatgpt.com/docs/app-server) 的实验性动态工具，主会话会另外消耗模型额度。
 
 - **独立视觉审核**　商品图默认使用单独的只读 Codex 会话，对照底图和最多 4 张候选。审核另计模型额度，提交前可关闭。点生产图片中的「与底图对照」，同步放大袖身边界、褶皱和印花。逐项结论写入本地任务和 CSV，异常候选暂停后续派发，留给你核对。
 - **首组审图**　100 张预设先发 4 张，余下 96 张等你核对。全新版型可以选「先出 1 张」。在确认窗口展开「查看派发前的提示词」逐组、逐张检查。发现疑似重复或画幅异常会暂停补位。仍需手动核对腋下、褶皱和图案差异。
