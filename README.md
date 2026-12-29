@@ -31,15 +31,15 @@ PODFLOW 是一款为按需印刷（POD）服装卖家设计的 Windows 桌面工
 
 ## 快速开始
 
-已有 0.15.0 源码时，直接双击 **Setup.cmd**。首次安装测试版可在 PowerShell 运行以下命令。已有「检查更新」按钮的用户可在工作台选择「测试版」，点击「备份并更新」。
+已有正式版源码时，直接双击 **Setup.cmd**。首次安装可在 PowerShell 运行以下命令。已有「检查更新」按钮的用户可在工作台选择「正式版」，确认目标分支为 `main` 后点击「备份并更新」。
 
 ~~~powershell
-git clone --branch beta/0.15.0 https://github.com/Maxwell00000086/podflow.git
+git clone --branch main https://github.com/Maxwell00000086/podflow.git
 Set-Location podflow
 .\Setup.cmd
 ~~~
 
-没有 Git 也可以[下载 0.15.0 测试版源码 ZIP](https://github.com/Maxwell00000086/podflow/archive/refs/heads/beta/0.15.0.zip)，完整解压后双击 **Setup.cmd**。
+没有 Git 也可以[下载正式版源码 ZIP](https://github.com/Maxwell00000086/podflow/archive/refs/heads/main.zip)，完整解压后双击 **Setup.cmd**。
 
 安装向导会检查 Node.js 22+、PowerShell 7.2+、.NET Framework 4.8 和 WebView2。按提示确认缺失组件的安装，首次构建完成后打开独立窗口。按所选渠道登录 Codex CLI 或 ChatGPT 网页，确认具备相应图片生成权限和额度。[完整依赖与迁移说明](docs/新电脑安装.md)
 

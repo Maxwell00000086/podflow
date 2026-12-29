@@ -2,7 +2,7 @@
 
 **By [Maxwell](https://github.com/Maxwell00000086) · Windows x64 · v0.15.0 · [MIT](LICENSE)**
 
-[Automatic panel mapping](docs/自动分片映射.md) · [简体中文](README.md) · [Download the 0.15.0 beta](https://github.com/Maxwell00000086/podflow/archive/refs/heads/beta/0.15.0.zip)
+[Automatic panel mapping](docs/自动分片映射.md) · [简体中文](README.md) · [Download the stable source ZIP](https://github.com/Maxwell00000086/podflow/archive/refs/heads/main.zip)
 
 PODFLOW is a Windows desktop workbench for print-on-demand apparel. Start with a garment photo, approve a reusable blank, and use Codex, ChatGPT web, or both to create design variants. Review the images, group them into products, and export WebP and PNG images alongside a Shopify product CSV. The current interface is in Simplified Chinese.
 
@@ -18,10 +18,10 @@ Codex returns generated files directly. Selecting web or mixed mode checks for t
 
 ## Install
 
-For a fresh install on Windows 10 or 11 x64, run the commands below in PowerShell. If your desktop app already has **检查更新**, choose **测试版** and click **备份并更新**.
+For a fresh install on Windows 10 or 11 x64, run the commands below in PowerShell. If your desktop app already has **检查更新**, choose **正式版** (stable), check that the target is `main` and click **备份并更新**.
 
 ~~~powershell
-git clone --branch beta/0.15.0 https://github.com/Maxwell00000086/podflow.git
+git clone --branch main https://github.com/Maxwell00000086/podflow.git
 Set-Location podflow
 .\Setup.cmd
 ~~~

@@ -2,7 +2,7 @@
 'use strict'
 const test=require('node:test'),assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
-const {select,compare,classify,repository,install,digest,lock}=require('../tools/update.cjs')
+const {select,compare,classify,repository,install,digest,lock,localInfo}=require('../tools/update.cjs')
 const {active,workspace,idle}=require('../tools/runtime.cjs')
 const {run}=require('../tools/agent.cjs')
 const a='a'.repeat(40),b='b'.repeat(40),c='c'.repeat(40)
@@ -41,6 +41,24 @@ function fixture(t){
   }
   return {base,options,data,source,target,remote}
 }
+test('主线源码包默认检查正式版，桌面保留用户已选的测试渠道',async t=>{
+  const {base}=fixture(t)
+  assert.equal(localInfo(base,base).channel,'stable')
+  const script=fs.readFileSync(path.join(__dirname,'../src/updates.js'),'utf8')
+  for(const [previous,mode] of [[null,'stable'],['beta','beta'],['stable','stable'],['invalid','stable']]){
+    const requests=[]
+    const webview={addEventListener(){},postMessage:m=>requests.push([m.op,m.mode])}
+    const api=require('node:vm').runInNewContext(script+'\nPODFLOWUpdates',{
+      location:{origin:'https://studio.maxwell.test',hash:''},window:{chrome:{webview}},
+      localStorage:{getItem:()=>previous,setItem(){}},dialog:{open:true,addEventListener(){}},
+      document:{querySelectorAll:()=>[]},$:()=>({replaceChildren(){},classList:{toggle(){}}}),ic:()=>'',pop(){}
+    })
+    await api.init()
+    assert.equal(requests.length,0)
+    api.open()
+    assert.deepEqual(requests,[['checkUpdate',mode]])
+  }
+})
 test('仅官方 main 与数字测试分支入选，版本按数值排序',()=>{
   const refs=[a+'\trefs/heads/main',a+'\trefs/heads/beta/0.9.0',b+'\trefs/heads/beta/0.12.10',
     a+'\trefs/heads/beta/0.12.2',c+'\trefs/heads/beta/1.0.0/extra',c+'\trefs/tags/beta/4.0.0'].join('\n')

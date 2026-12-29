@@ -104,13 +104,14 @@ function localInfo(base,code){
     must(current.dir===code&&version===current.info.version,'此窗口不是当前版本，请重新打开工作台。')
     return {version,commit:current.info.commit,channel:current.info.channel,backup:current.info.backup}
   }
-  let commit='',channel='beta'
+  // The main branch is also distributed as a ZIP without Git metadata.
+  let commit='',channel='stable'
   if(fs.existsSync(path.join(code,'.git'))){
     try{
       const head=git(code,['rev-parse','HEAD'])
       if(JSON.parse(git(code,['show','HEAD:package.json'])).version===version){
         commit=head
-        if(git(code,['branch','--show-current'])==='main')channel='stable'
+        if(git(code,['branch','--show-current']).startsWith('beta/'))channel='beta'
       }
     }catch{}
   }
